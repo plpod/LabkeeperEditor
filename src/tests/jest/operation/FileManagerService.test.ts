@@ -806,3 +806,39 @@ test('file-manager-folder-rename-saves-the-program-with-the-new-path-at-once', a
     const [, saved] = (rpi.saveProgramRequest as jest.Mock).mock.calls[0];
     expect(saved.segments[0].text).toBe('\\includegraphics{pics/plot.png}');
 });
+
+// GH-347: ссылка на соседний файл с похожим именем не правится и программу не пересохраняет
+test('file-manager-rename-leaves-references-to-similar-files-alone', async () => {
+    const { startupService, fileManagerService, rpi, programService } =
+        mockContext();
+    mockAuthenticatedStartup(rpi);
+    await startupService.onAppStartup();
+    programService.setNewProgram({
+        segments: [
+            {
+                id: 1,
+                type: 'latex',
+                text: '\\includegraphics{img/a.png}\n\\input{data.tex}',
+                parameters: { visible: true },
+            },
+        ],
+        parameters: { roundStrategy: 'noRound' },
+    });
+    rpi.renameFileRequest = jest.fn().mockResolvedValue({
+        code: 200,
+        body: '',
+        isOk: true,
+        isUnauth: false,
+        isForbidden: false,
+    });
+    rpi.saveProgramRequest = jest.fn();
+
+    await fileManagerService.onFileNameChanged('a.png', 'b.png');
+    await fileManagerService.onFileNameChanged('a.tex', 'intro.tex');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(rpi.saveProgramRequest).not.toHaveBeenCalled();
+    expect(programService.getCurrentProgram().segments[0].text).toBe(
+        '\\includegraphics{img/a.png}\n\\input{data.tex}'
+    );
+});

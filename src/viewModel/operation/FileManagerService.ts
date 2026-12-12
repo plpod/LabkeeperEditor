@@ -18,6 +18,7 @@ import {
 import { fileExtension, trackEvent } from '../utils/observerContext.ts';
 import { openLoginWithReason } from '../utils/openLoginWithReason.ts';
 import { HTTP_LOCKED, retryWhileLocked } from '../utils/retryWhileLocked.ts';
+import { RenamedPath, replaceFileReferences } from '../utils/fileReferences.ts';
 
 /** Как файл попал в проект: выбор в окне, бросок или вставка из буфера (GH-244) */
 export type FileUploadMethod = 'picker' | 'drop' | 'paste';
@@ -533,7 +534,11 @@ export class FileManagerService {
         }
         if (result.isOk) {
             this.track(Events.EVENT_FOLDER_RENAMED);
-            this.saveRenamedReferences(`${oldPath}/`, `${normalizedNewPath}/`);
+            this.saveRenamedReferences({
+                from: oldPath,
+                to: normalizedNewPath,
+                kind: 'folder',
+            });
             this.remapCurrentFolderAfterRename(oldPath, normalizedNewPath);
             await this.textFileEditorService.onOpenFilePathChanged(
                 oldPath,
@@ -629,8 +634,18 @@ export class FileManagerService {
      * GH-295: сохранение отправляет только изменённую программу, поэтому
      * правка отмечается и уходит сразу, а не со следующей правкой человека
      */
-    private saveRenamedReferences = (from: string, to: string) => {
-        if (!this.programService.replaceAllInProgram(from, to)) {
+    private saveRenamedReferences = (renamed: RenamedPath) => {
+        const files = this.repository.projectViewModelRepository.files();
+        const context = {
+            projectId:
+                this.repository.projectViewModelRepository.project()?.projectId,
+            otherFilePaths: files.map((file) => file.fileName),
+        };
+        if (
+            !this.programService.replaceInSegments((text) =>
+                replaceFileReferences(text, renamed, context)
+            )
+        ) {
             return;
         }
         this.repository.ideViewModelRepository.markProgramChanged();
@@ -803,7 +818,11 @@ export class FileManagerService {
             this.track(Events.EVENT_FILE_RENAMED, {
                 ext: fileExtension(newName),
             });
-            this.saveRenamedReferences(oldName, newName);
+            this.saveRenamedReferences({
+                from: oldName,
+                to: newName,
+                kind: 'file',
+            });
             await this.textFileEditorService.onOpenFilePathChanged(
                 oldName,
                 newName

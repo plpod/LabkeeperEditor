@@ -104,17 +104,25 @@ export class ProgramService {
         this.applyChange(new ReplaceProgramAction(newProgram));
     };
 
-    /** true, если в тексте программы было что заменить */
-    replaceAllInProgram = (from: string, to: string): boolean => {
+    /**
+     * Правит текст всех сегментов, true, если что-то поменялось. Шаги отмены
+     * хранят старый текст и после правки вернули бы его поверх, поэтому
+     * история сбрасывается. GH-347: только когда текст правда поменялся,
+     * раньше её терял любой переименованный файл без ссылок
+     */
+    replaceInSegments = (transform: (text: string) => string): boolean => {
+        const segments = this.programRepository.program.segments;
+        const texts = segments.map((segment) => transform(segment.text));
+        const changed = texts.some((text, i) => text !== segments[i].text);
+        if (!changed) {
+            return false;
+        }
         this.programRepository.history = [];
         this.programRepository.redoHistory = [];
-        let changed = false;
-        this.programRepository.program.segments.forEach((s) => {
-            const text = s.text.replaceAll(from, to);
-            changed ||= text !== s.text;
-            s.text = text;
+        segments.forEach((segment, i) => {
+            segment.text = texts[i];
         });
-        return changed;
+        return true;
     };
 
     deleteSegmentByIndex = (segmentIndex: number) => {
