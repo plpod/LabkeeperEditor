@@ -31,6 +31,40 @@ export interface RequestResult<T = object> {
 /** GH-326: код результата без ответа сервера, как status у XMLHttpRequest */
 export const NETWORK_ERROR_CODE = 0;
 
+/** GH-322: запрос превысил квоту, и сервер ничего из него не сохранил */
+export const HTTP_QUOTA_EXCEEDED = 422;
+
+/** QuotaKind из спеки. Сервер добавляет новые раньше, чем обновится фронт */
+export const QUOTA_KINDS = [
+    'Segments',
+    'Symbols',
+    'ExponentOperation',
+    'Tokens',
+    'PrimitiveFunctions',
+    'MaximumConstant',
+    'TimeLimit',
+    'MemoryLimit',
+    'GeneratedFiles',
+    'FileSize',
+    'FilesCount',
+    'UnpackedArchive',
+    'Projects',
+] as const;
+
+export type QuotaKind = (typeof QUOTA_KINDS)[number];
+
+/** Одна превышенная квота: значение и предел десятичными строками, null если неизвестны */
+export interface QuotaViolation {
+    kind: string;
+    value: string | null;
+    limit: string | null;
+}
+
+/** QuotasExceededSpec: тело ответа 422 и поле quota в финале агента */
+export interface QuotasExceeded {
+    quotas: QuotaViolation[];
+}
+
 export type CompilationResponse = CompileSuccessResult | CompileErrorResultList;
 export type PdfCompilationResponse =
     CompileSuccessPdfResponse | CompileErrorResultList;

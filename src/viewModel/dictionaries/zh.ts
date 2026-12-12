@@ -167,6 +167,8 @@ export const zh: Translations = {
         error: {
             empty_name: '\u8BF7\u8F93\u5165\u9879\u76EE\u540D\u79F0',
             too_many_projects: '\u9879\u76EE\u6570\u91CF\u8FC7\u591A',
+            quota_exceeded:
+                '\u8D85\u51FA\u914D\u989D\uFF0C\u8BE6\u60C5\u89C1\u5F39\u7A97',
             template_unavailable:
                 '\u6B64\u6A21\u677F\u6682\u4E0D\u53EF\u7528\uFF0C\u8BF7\u9009\u62E9\u5176\u4ED6\u6A21\u677F',
             archive_invalid:
@@ -696,7 +698,7 @@ export const zh: Translations = {
             PromptTooLong:
                 '\u8BF7\u6C42\u8FC7\u957F\uFF0C\u8BF7\u7F29\u77ED\u540E\u91CD\u65B0\u53D1\u9001',
             QuotaExceeded:
-                '\u667A\u80FD\u4F53\u5DF2\u505C\u6B62\uFF1A\u5B83\u8BD5\u56FE\u521B\u5EFA\u8D85\u51FA\u5927\u5C0F\u9650\u5236\u7684\u6587\u4EF6\uFF0C\u6216\u6DFB\u52A0\u8D85\u51FA\u6570\u91CF\u9650\u5236\u7684\u7247\u6BB5\u3002\u6B64\u524D\u5DF2\u5B8C\u6210\u7684\u4FEE\u6539\u5DF2\u4FDD\u5B58\u5728\u6587\u6863\u4E2D',
+                '\u667A\u80FD\u4F53\u5DF2\u505C\u6B62\uFF1A\u5B83\u7684\u4E0B\u4E00\u5904\u4FEE\u6539\u5C06\u8D85\u51FA\u914D\u989D\u3002\u6B64\u524D\u5DF2\u5B8C\u6210\u7684\u4FEE\u6539\u5DF2\u4FDD\u5B58\u5728\u6587\u6863\u4E2D',
             UnknownError: '\u51FA\u73B0\u95EE\u9898\uFF0C\u8BF7\u91CD\u8BD5',
             ProviderUnavailable:
                 'AI \u670D\u52A1\u5546\u6682\u65F6\u4E0D\u53EF\u7528\u3002\u8FD9\u4E0E\u60A8\u7684\u6587\u6863\u548C\u4F59\u989D\u65E0\u5173\uFF0C\u8BF7\u51E0\u5206\u949F\u540E\u91CD\u8BD5',
@@ -1137,6 +1139,54 @@ export const zh: Translations = {
     wiki: 'wiki',
     readonly_public_project: '\u53EA\u8BFB\u516C\u5F00\u9879\u76EE',
     clone: '\u590D\u5236',
+    quota_modal: {
+        title: '\u8D85\u51FA\u914D\u989D',
+        operations: {
+            save_program:
+                '\u6587\u6863\u672A\u4FDD\u5B58\uFF1A\u5B83\u8D85\u51FA\u4E86\u914D\u989D\uFF0CPDF \u4E2D\u5C06\u662F\u6700\u540E\u4FDD\u5B58\u7684\u7248\u672C\u3002',
+            save_file:
+                '\u6587\u4EF6\u672A\u4FDD\u5B58\u5230\u9879\u76EE\u4E2D\u3002',
+            create_project: '\u9879\u76EE\u672A\u521B\u5EFA\u3002',
+            clone_project: '\u9879\u76EE\u526F\u672C\u672A\u521B\u5EFA\u3002',
+            import_project:
+                '\u672A\u80FD\u4ECE\u538B\u7F29\u5305\u521B\u5EFA\u9879\u76EE\u3002',
+            revert_change:
+                '\u667A\u80FD\u4F53\u7684\u4FEE\u6539\u672A\u64A4\u9500\uFF1A\u6587\u6863\u5C06\u8D85\u51FA\u914D\u989D\u3002',
+            agent: '\u667A\u80FD\u4F53\u5DF2\u505C\u6B62\uFF1A\u4E0B\u4E00\u5904\u4FEE\u6539\u5C06\u8D85\u51FA\u914D\u989D\u3002\u4E4B\u524D\u5B8C\u6210\u7684\u4FEE\u6539\u5DF2\u4FDD\u5B58\u3002',
+        },
+        line: '{label}\uFF1A{value} / {limit}',
+        line_no_value: '{label}\uFF1A\u6700\u591A {limit}',
+        line_no_limit: '{label}\uFF1A{value}',
+        kinds: {
+            Segments: '\u6587\u6863\u4E2D\u7684\u7247\u6BB5\u6570',
+            Symbols: '\u6587\u6863\u4E2D\u7684\u5B57\u7B26\u6570',
+            ExponentOperation: '\u8BA1\u7B97\u4E2D\u7684\u5E42',
+            Tokens: '\u8BA1\u7B97\u4E2D\u7684\u8BCD\u5143\u6570',
+            PrimitiveFunctions:
+                '\u8BA1\u7B97\u4E2D\u7684\u51FD\u6570\u8C03\u7528\u6570',
+            MaximumConstant: '\u8BA1\u7B97\u4E2D\u7684\u6570\u503C',
+            TimeLimit: '\u8FD0\u884C\u65F6\u95F4\uFF08\u79D2\uFF09',
+            MemoryLimit: '\u8FD0\u884C\u5185\u5B58',
+            GeneratedFiles:
+                '\u5355\u6B21\u8FD0\u884C\u751F\u6210\u7684\u6587\u4EF6\u6570',
+            FileSize: '\u6587\u4EF6\u5927\u5C0F',
+            FilesCount: '\u9879\u76EE\u4E2D\u7684\u6587\u4EF6\u6570',
+            UnpackedArchive: '\u89E3\u538B\u540E\u7684\u538B\u7F29\u5305',
+            Projects: '\u9879\u76EE\u6570',
+        },
+        unknown_kind: '\u914D\u989D {kind}',
+        no_details:
+            '\u670D\u52A1\u5668\u6CA1\u6709\u8BF4\u660E\u8D85\u51FA\u4E86\u54EA\u9879\u914D\u989D\u3002',
+        support:
+            '\u914D\u989D\u53EF\u4EE5\u63D0\u9AD8\uFF1A\u8BF7\u8054\u7CFB\u6211\u4EEC\uFF0C\u6211\u4EEC\u4F1A\u4E3A\u60A8\u63D0\u9AD8\u3002\u5F88\u5FEB\u4E5F\u53EF\u4EE5\u8D2D\u4E70\u66F4\u9AD8\u7684\u914D\u989D\u3002',
+        contact: '\u8054\u7CFB\u652F\u6301',
+        close: '\u77E5\u9053\u4E86',
+        bytes: { b: 'B', kb: 'KB', mb: 'MB', gb: 'GB' },
+        draft_subject: '\u63D0\u9AD8\u914D\u989D',
+        draft_intro:
+            '\u60A8\u597D\uFF01\u8BF7\u63D0\u9AD8\u6211\u7684\u914D\u989D\u3002',
+        draft_project: '\u9879\u76EE\uFF1A{project}',
+    },
     contact_modal: {
         button: '\u8054\u7CFB\u6211\u4EEC',
         title: '\u8054\u7CFB\u6211\u4EEC',

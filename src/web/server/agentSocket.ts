@@ -21,6 +21,7 @@ import { getSessionId, withSessionQuery } from '../session.ts';
 import { withSegmentIds } from '../../viewModel/utils/segmentId.ts';
 import { logBreadcrumb } from '../../viewModel/utils/logBreadcrumb.ts';
 import { reportToSentry } from '../../viewModel/utils/reportUnexpectedError.ts';
+import { quotaViolationsOf } from '../../viewModel/utils/quota.ts';
 
 type ServerFrame = {
     type?: string;
@@ -33,6 +34,7 @@ type ServerFrame = {
     hunks?: Hunk[];
     contextTokens?: unknown;
     maxContextTokens?: unknown;
+    quota?: unknown;
     // кадры компиляции разбираются защитно: вместо отсутствующего поля сервер шлёт null
     pdf?: unknown;
     markdown?: unknown;
@@ -77,6 +79,12 @@ const asTokenCount = (value: unknown): number | undefined =>
     typeof value === 'number' && Number.isInteger(value) && value >= 0
         ? value
         : undefined;
+
+/** GH-322: поле quota есть только у остановки по квоте */
+const withQuota = (value: unknown) => {
+    const quota = quotaViolationsOf(value);
+    return quota ? { quota } : {};
+};
 
 function toCompilationFinished(frame: ServerFrame): AgentEvent {
     const pdfUri = asString(field(frame.pdf, 'pdfUri'));
@@ -134,6 +142,7 @@ function toEvent(frame: ServerFrame): AgentEvent | null {
                 hunks: frame.hunks,
                 contextTokens: asTokenCount(frame.contextTokens),
                 maxContextTokens: asTokenCount(frame.maxContextTokens),
+                ...withQuota(frame.quota),
             };
         case 'compilationStarted':
             return { kind: 'compilationStarted' };

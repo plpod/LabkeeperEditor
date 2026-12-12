@@ -25,6 +25,7 @@ import { HeaderMenu } from '../menu';
 import { controller } from '../../../../main.tsx';
 import { Events } from '../../../../model/service/ObserverService.ts';
 import { ContactModal } from '../contact/modal';
+import { QuotaExceededModal } from '../../quotaModal';
 import { Routes } from '../../../../viewModel/routes.ts';
 import { MobileViewSwitcher } from '../mobileViewSwitcher';
 import { useIsMobile } from '../../../hooks/useMobile';
@@ -151,6 +152,7 @@ export const AppHeader = () => {
             <AuthModal />
             <ShareModal />
             <ContactModal />
+            <QuotaExceededModal />
             <PrivacyPolicyAcceptanceModal />
             <CrossBorderConsentModal />
         </>

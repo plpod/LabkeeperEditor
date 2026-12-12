@@ -3,7 +3,7 @@ import {
     ObserverService,
 } from '../../model/service/ObserverService.ts';
 import { ViewModelRepository } from '../repository';
-import { Rpi } from '../../model/rpi';
+import { HTTP_QUOTA_EXCEEDED, Rpi } from '../../model/rpi';
 import { ProgramService } from '../../model/service/ProgramService.ts';
 import { LoaderService } from '../domain/LoaderService.ts';
 import { IdeService } from '../domain/IdeService.ts';
@@ -514,7 +514,11 @@ export class ProjectPageService {
                         .too_many_projects,
                     'error'
                 );
-            } else if (!result.isNetworkError) {
+            } else if (
+                !result.isNetworkError &&
+                // GH-322: о квоте уже сказало окно
+                result.code !== HTTP_QUOTA_EXCEEDED
+            ) {
                 // об обрыве связи уже сказало общее сообщение
                 this.repository.toast(
                     this.repository.dictionary.filemanager.errors.internalError,

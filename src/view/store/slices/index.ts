@@ -36,6 +36,7 @@ import {
     LoginRequestState,
     PasswordRequestState,
     PendingSegmentEditorCursor,
+    QuotaNotice,
     SaveProjectRequestState,
     TemplatesRequestState,
     VoiceInputState,
@@ -80,6 +81,10 @@ interface SettingsState {
     showShareModal: boolean;
     showHotkeysHelp: boolean;
     showContactModal: boolean;
+    /** GH-322: окно о превышенной квоте */
+    quotaNotice: QuotaNotice | null;
+    /** GH-322: письмо в поддержку, которое окно квоты кладёт в форму связи */
+    contactDraft: { subject: string; body: string } | null;
     showPrivacyPolicyAcceptanceModal: boolean;
     showCrossBorderConsentModal: boolean;
     filesToDelete: LabkeeperFile[];
@@ -375,6 +380,8 @@ export const settingsInitialState: SettingsState = {
     showShareModal: false,
     showHotkeysHelp: false,
     showContactModal: false,
+    quotaNotice: null,
+    contactDraft: null,
     showPrivacyPolicyAcceptanceModal: false,
     showCrossBorderConsentModal: false,
     filesToDelete: [],

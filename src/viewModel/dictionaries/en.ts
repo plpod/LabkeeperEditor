@@ -158,6 +158,7 @@ export const en: Translations = {
         error: {
             empty_name: 'Please input the project name',
             too_many_projects: 'Too many projects',
+            quota_exceeded: 'Quota exceeded, see the details in the window',
             template_unavailable:
                 'This template is unavailable now, please pick another one',
             archive_invalid:
@@ -639,7 +640,7 @@ export const en: Translations = {
             PromptTooLong:
                 'The request is too long. Shorten it and send it again',
             QuotaExceeded:
-                'The agent was stopped: it tried to create a file larger than allowed or to add more segments than allowed. What it managed to change before that is already in the document',
+                'The agent was stopped: its next change would exceed a quota. What it managed to change before that is already in the document',
             UnknownError: 'Something went wrong. Please try again',
             ProviderUnavailable:
                 'The AI provider is unavailable right now. It is not about your document or your balance: try again in a few minutes',
@@ -1042,6 +1043,48 @@ export const en: Translations = {
     wiki: 'wiki',
     readonly_public_project: 'readonly public project',
     clone: 'Clone',
+    quota_modal: {
+        title: 'Quota exceeded',
+        operations: {
+            save_program:
+                'The document is not saved: it exceeds a quota, so the PDF gets the last saved version.',
+            save_file: 'The file is not saved in the project.',
+            create_project: 'The project is not created.',
+            clone_project: 'The copy of the project is not created.',
+            import_project: 'The project from the archive is not created.',
+            revert_change:
+                'The agent change is not reverted: the document would exceed a quota.',
+            agent: 'The agent stopped: its next change would exceed a quota. What it did before that is saved.',
+        },
+        line: '{label}: {value} of {limit}',
+        line_no_value: '{label}: at most {limit}',
+        line_no_limit: '{label}: {value}',
+        kinds: {
+            Segments: 'Segments in the document',
+            Symbols: 'Characters in the document',
+            ExponentOperation: 'Power in a computation',
+            Tokens: 'Tokens in a computation',
+            PrimitiveFunctions: 'Function calls in a computation',
+            MaximumConstant: 'Number in a computation',
+            TimeLimit: 'Run time, s',
+            MemoryLimit: 'Memory of a run',
+            GeneratedFiles: 'Files in one run',
+            FileSize: 'File size',
+            FilesCount: 'Files in the project',
+            UnpackedArchive: 'Unpacked archive',
+            Projects: 'Projects',
+        },
+        unknown_kind: 'Quota {kind}',
+        no_details: 'The server did not say which quota is exceeded.',
+        support:
+            'The quota can be raised: write to us, and we will increase it. Soon you will be able to buy a larger quota.',
+        contact: 'Contact support',
+        close: 'Got it',
+        bytes: { b: 'B', kb: 'KB', mb: 'MB', gb: 'GB' },
+        draft_subject: 'Raise my quota',
+        draft_intro: 'Hello! Please raise my quota.',
+        draft_project: 'Project: {project}',
+    },
     contact_modal: {
         button: 'Contact us',
         title: 'Contact us',

@@ -2,7 +2,10 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import classNames from 'classnames';
 import { AppDispatch, StorageState } from '../../../../store';
-import { useDictionary } from '../../../../store/selectors/translations';
+import {
+    useCurrentLanguage,
+    useDictionary,
+} from '../../../../store/selectors/translations';
 import { controller } from '../../../../../main.tsx';
 import { Events } from '../../../../../model/service/ObserverService.ts';
 import {
@@ -19,6 +22,8 @@ import { toggleChatSteps } from '../../../../store/slices/chat';
 import { groupChatSteps } from '../../../../../viewModel/utils/chatSteps.ts';
 import { eventLabel } from './eventLabel.ts';
 import { contextUsagePercent } from '../../../../../viewModel/utils/contextUsage.ts';
+import { describeQuota } from '../../../../../viewModel/utils/quota.ts';
+import type { QuotaViolation } from '../../../../../model/rpi';
 import {
     chronological,
     liveLinks,
@@ -174,12 +179,15 @@ const changeText = (
 const NoticeBlock = ({
     reason,
     changes,
+    quotas,
 }: {
     reason: Extract<ChatMessage, { kind: 'notice' }>['reason'];
     changes?: AgentChangeSummary[];
+    quotas?: QuotaViolation[];
 }) => {
     const dispatch = useDispatch<AppDispatch>();
     const dictionary = useSelector(useDictionary);
+    const language = useSelector(useCurrentLanguage);
     const isAuthenticated = useSelector(
         (state: StorageState) => state.user.isAuthenticated
     );
@@ -198,6 +206,20 @@ const NoticeBlock = ({
             <div className="agent-chat__notice-text">
                 {stop[reason] ?? stop.UnknownError}
             </div>
+            {/* GH-322: какая квота и насколько превышена, подробно в окне */}
+            {quotas?.length ? (
+                <ul className="agent-chat__notice-quotas">
+                    {quotas.map((quota) => (
+                        <li key={quota.kind}>
+                            {describeQuota(
+                                quota,
+                                dictionary.quota_modal,
+                                language
+                            )}
+                        </li>
+                    ))}
+                </ul>
+            ) : null}
             {offerLogin && (
                 <button
                     type="button"
@@ -534,6 +556,7 @@ export const Transcript = () => {
                         key={message.id}
                         reason={message.reason}
                         changes={message.changes}
+                        quotas={message.quotas}
                     />
                 );
             case 'event': {

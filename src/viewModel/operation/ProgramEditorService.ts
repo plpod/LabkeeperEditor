@@ -3,7 +3,7 @@ import {
     Events,
     ObserverService,
 } from '../../model/service/ObserverService.ts';
-import { Rpi } from '../../model/rpi';
+import { HTTP_QUOTA_EXCEEDED, Rpi } from '../../model/rpi';
 import { ProgramService } from '../../model/service/ProgramService.ts';
 import { LoaderService } from '../domain/LoaderService.ts';
 import { IdeService } from '../domain/IdeService.ts';
@@ -346,6 +346,11 @@ export class ProgramEditorService {
                             'ok'
                         );
                         thisCopy.fileService.rejectTooBig(file);
+                    } else if (res.code === HTTP_QUOTA_EXCEEDED) {
+                        // GH-322: о квоте уже сказало окно
+                        thisCopy.repository.ideViewModelRepository.setGetFilesRequestState(
+                            'ok'
+                        );
                     } else if (res.code === 409) {
                         thisCopy.repository.ideViewModelRepository.setGetFilesRequestState(
                             'ok'

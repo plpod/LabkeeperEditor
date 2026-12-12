@@ -4,6 +4,7 @@ import {
     Hunk,
     Program,
 } from '../domain.ts';
+import type { QuotaViolation } from './index.ts';
 
 /**
  * Общий срок на прогон: столько ждём финальное событие с момента запуска.
@@ -117,6 +118,8 @@ export type AgentEvent =
           /** Заполненность контекста в конце прогона: null, если до модели дело не дошло */
           contextTokens?: number | null;
           maxContextTokens?: number | null;
+          /** GH-322: какие квоты превысила правка агента, при QuotaExceeded */
+          quota?: QuotaViolation[];
       };
 
 /**

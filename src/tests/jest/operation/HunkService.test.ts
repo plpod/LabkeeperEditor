@@ -983,3 +983,30 @@ describe('segment parameter hunks', () => {
         ).toEqual(['params']);
     });
 });
+
+// GH-322: откат вывел бы программу за квоту: окно квоты вместо общего сообщения
+test('revert past a quota keeps the hunks and opens the quota window', async () => {
+    const { hunkService, rpi, repository } = mockContext();
+    setOwnAuthenticatedProject(repository);
+    repository.ideViewModelRepository.setHunks(threeHunks);
+    mockGetProjectRequestWithDefaultProject(rpi);
+    mockListFilesRequestWithDefaultFile(rpi);
+    rpi.deleteHunkRequest = jest.fn(async () => ({
+        ...deleteResult(422),
+        body: {
+            quotas: [{ kind: 'Symbols', value: '1000100', limit: '1000000' }],
+        },
+    }));
+    rpi.listHunksRequest = jest.fn(async () => hunkListResult(threeHunks));
+
+    expect(await hunkService.revertAll()).toBe(false);
+
+    // остальные откаты пачки упёрлись бы в ту же квоту
+    expect(rpi.deleteHunkRequest).toHaveBeenCalledTimes(1);
+    expect(repository.ideViewModelRepository.hunks()).toEqual(threeHunks);
+    expect(toasts(repository)).toEqual([]);
+    expect(repository.settingsViewModelRepository.quotaNotice()).toEqual({
+        operation: 'revert_change',
+        quotas: [{ kind: 'Symbols', value: '1000100', limit: '1000000' }],
+    });
+});

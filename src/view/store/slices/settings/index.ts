@@ -1,6 +1,9 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { MobileView, settingsInitialState, ViewerTab } from '../index.ts';
-import { FilesToDeleteReason } from '../../../../viewModel/repository';
+import {
+    FilesToDeleteReason,
+    QuotaNotice,
+} from '../../../../viewModel/repository';
 import {
     LabkeeperFile,
     ProjectExportFormat,
@@ -73,6 +76,18 @@ export const settingsSlice = createSlice({
         setShowContactModal: (state, { payload }: PayloadAction<boolean>) => {
             state.showContactModal = payload;
         },
+        setQuotaNotice: (
+            state,
+            { payload }: PayloadAction<QuotaNotice | null>
+        ) => {
+            state.quotaNotice = payload;
+        },
+        setContactDraft: (
+            state,
+            { payload }: PayloadAction<{ subject: string; body: string } | null>
+        ) => {
+            state.contactDraft = payload;
+        },
         setShowPrivacyPolicyAcceptanceModal: (
             state,
             { payload }: PayloadAction<boolean>
@@ -123,6 +138,8 @@ export const {
     setIsFileDraggedToFileManager,
     setShowShareModal,
     setShowContactModal,
+    setQuotaNotice,
+    setContactDraft,
     setShowPrivacyPolicyAcceptanceModal,
     setShowCrossBorderConsentModal,
     setFilesToDelete,

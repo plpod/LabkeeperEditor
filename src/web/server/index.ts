@@ -375,7 +375,8 @@ export class WebRpi implements Rpi {
             name.includes('/') && !name.startsWith('/') ? `/${name}` : name;
         return this.requestWrapper(
             'uploadFileRequest',
-            [200, 201, 423, 400, 409, 413, 401, 403],
+            // GH-322: 422 квота размера файла или числа файлов; 409 до выкладки сервера с 422
+            [200, 201, 423, 400, 409, 413, 422, 401, 403],
             async () =>
                 axios.put(
                     `${URLS.uploadFile.replace('{id}', projectId)}`,
@@ -454,7 +455,8 @@ export class WebRpi implements Rpi {
         };
         return this.requestWrapper(
             'getDefaultProjectRequest',
-            [200, 401],
+            // GH-322: 422 программа больше квоты или проектов уже сколько можно
+            [200, 401, 422],
             async () =>
                 axios.post(
                     `${URLS.getDefaultProject}?type=${projectType}`,
@@ -568,7 +570,8 @@ export class WebRpi implements Rpi {
     ): Promise<RequestResult<Project>> {
         return this.requestWrapper(
             'createProjectRequest',
-            [200, 201, 401, 417],
+            // GH-322: 422 квота; 417 до выкладки сервера с 422
+            [200, 201, 401, 417, 422],
             async () =>
                 axios.put(
                     `${URLS.createProject}?name=${encodeURIComponent(projectName)}&type=${projectType}`,
@@ -582,8 +585,8 @@ export class WebRpi implements Rpi {
     ): Promise<RequestResult<Project>> {
         return this.requestWrapper(
             'cloneProjectRequest',
-            // 403 и 404: проект шаблона закрыли или удалили
-            [200, 201, 401, 403, 404, 417],
+            // 403 и 404: проект шаблона закрыли или удалили. GH-322: 422 квота
+            [200, 201, 401, 403, 404, 417, 422],
             async () =>
                 axios.post(`${URLS.cloneProject.replace('{id}', projectId)}`),
             projectId
@@ -596,8 +599,9 @@ export class WebRpi implements Rpi {
         return this.requestWrapper(
             'importProjectRequest',
             // в спеке 201, а сервер препрода описывает ответ как 200: годятся оба, как у клонирования.
-            // 400 не тот архив, 409 слишком много файлов, 413 слишком большой, 417 лимит проектов
-            [200, 201, 400, 401, 409, 413, 417],
+            // 400 не тот архив, 413 тело больше 20 МБ, 422 квота (GH-322). 409 и 417
+            // сервер отдавал до 422, держим их до его выкладки
+            [200, 201, 400, 401, 409, 413, 417, 422],
             async () =>
                 axios.post(URLS.importProject, formData, {
                     headers: {
@@ -657,7 +661,8 @@ export class WebRpi implements Rpi {
     ): Promise<RequestResult> {
         return this.requestWrapper(
             'saveProgramRequest',
-            [200, 423, 401],
+            // GH-322: 422 программа больше квоты, ничего не сохранено
+            [200, 423, 401, 422],
             async () =>
                 axios.post(
                     URLS.setProgram.replace('{id}', projectId),
@@ -898,7 +903,8 @@ export class WebRpi implements Rpi {
         // 423 штатный: проект держит сохранение программы или прогон агента
         return this.requestWrapper(
             'deleteHunkRequest',
-            [200, 401, 423],
+            // GH-322: 422 откат вывел бы программу за квоту
+            [200, 401, 423, 422],
             () =>
                 axios.delete(
                     URLS.deleteHunk

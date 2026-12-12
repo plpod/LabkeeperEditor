@@ -161,6 +161,8 @@ export interface Translations {
         error: {
             empty_name: string;
             too_many_projects: string;
+            /** GH-322: подробности в окне квоты */
+            quota_exceeded: string;
             template_unavailable: string;
             archive_invalid: string;
             archive_too_many_files: string;
@@ -924,6 +926,35 @@ export interface Translations {
     wiki: string;
     readonly_public_project: string;
     clone: string;
+    /** GH-322: сервер отказал по квоте */
+    quota_modal: {
+        title: string;
+        /** Первая строка окна: что не получилось */
+        operations: {
+            save_program: string;
+            save_file: string;
+            create_project: string;
+            clone_project: string;
+            import_project: string;
+            revert_change: string;
+            agent: string;
+        };
+        /** Строка квоты: {label}, {value}, {limit} */
+        line: string;
+        line_no_value: string;
+        line_no_limit: string;
+        kinds: Record<string, string>;
+        unknown_kind: string;
+        no_details: string;
+        support: string;
+        contact: string;
+        close: string;
+        bytes: { b: string; kb: string; mb: string; gb: string };
+        draft_subject: string;
+        draft_intro: string;
+        draft_project: string;
+    };
+
     contact_modal: {
         button: string;
         title: string;

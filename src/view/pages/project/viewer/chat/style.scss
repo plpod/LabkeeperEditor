@@ -507,6 +507,15 @@
     color: $gray-10;
 }
 
+// GH-322: какие квоты превысила правка агента
+.agent-chat__notice-quotas {
+    margin: 4px 0 0;
+    padding-left: 18px;
+    font-size: 13px;
+    line-height: 18px;
+    color: $gray-10;
+}
+
 .agent-chat__notice-changes {
     margin: 4px 0 0;
     padding-left: 18px;

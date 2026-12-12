@@ -1,5 +1,5 @@
 import { ViewModelRepository } from '../repository';
-import { Rpi } from '../../model/rpi';
+import { HTTP_QUOTA_EXCEEDED, Rpi } from '../../model/rpi';
 import { ProgramService } from '../../model/service/ProgramService.ts';
 import { LoaderService } from '../domain/LoaderService.ts';
 import { IdeService } from '../domain/IdeService.ts';
@@ -182,6 +182,11 @@ export class FileManagerService {
                 this.restoreFilesReadyState();
                 return;
             }
+            // GH-322: о квоте уже сказало окно
+            if (result.code === HTTP_QUOTA_EXCEEDED) {
+                this.restoreFilesReadyState();
+                return;
+            }
             if (result.isUnauth) {
                 this.repository.toast(
                     this.repository.dictionary.filemanager.errors
@@ -298,6 +303,10 @@ export class FileManagerService {
                             .tooMuchFiles,
                         'error'
                     );
+                    break;
+                }
+                // GH-322: о квоте сказало окно, а остальные файлы упрутся в неё же
+                if (result.code === HTTP_QUOTA_EXCEEDED) {
                     break;
                 }
                 if (result.isUnauth) {

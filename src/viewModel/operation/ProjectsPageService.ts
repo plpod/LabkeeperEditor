@@ -1,5 +1,5 @@
 import { ViewModelRepository } from '../repository';
-import { Rpi } from '../../model/rpi';
+import { HTTP_QUOTA_EXCEEDED, Rpi } from '../../model/rpi';
 import { LoaderService } from '../domain/LoaderService.ts';
 import { IdeService } from '../domain/IdeService.ts';
 import { StartupService } from './StartupService.ts';
@@ -607,6 +607,10 @@ export class ProjectsPageService {
             this.sessionExpired();
             return;
         }
+        // GH-322: о квоте уже сказало окно
+        if (result.code === HTTP_QUOTA_EXCEEDED) {
+            return;
+        }
         this.repository.toast(
             result.code === 417
                 ? this.repository.dictionary.new_project.error.too_many_projects
@@ -847,7 +851,9 @@ export class ProjectsPageService {
                     ? 'network_error'
                     : result.code === 417
                       ? 'too_many_projects'
-                      : String(result.code),
+                      : result.code === HTTP_QUOTA_EXCEEDED
+                        ? 'quota_exceeded'
+                        : String(result.code),
                 source,
                 ...templateSlug,
                 ...(result.isNetworkError ? { network_error: true } : {}),
@@ -881,6 +887,9 @@ export class ProjectsPageService {
             onFinished();
         } else if (result.code === 417) {
             onFinished(errors.too_many_projects);
+        } else if (result.code === HTTP_QUOTA_EXCEEDED) {
+            // GH-322: подробности в окне квоты
+            onFinished(errors.quota_exceeded);
         } else if (archiveError) {
             onFinished(errors[archiveError]);
         } else if (

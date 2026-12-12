@@ -6,7 +6,10 @@ import { Button } from '../../../button';
 import './style.scss';
 import { AppDispatch, StorageState } from '../../../../store';
 import { useDictionary } from '../../../../store/selectors/translations';
-import { setShowContactModal } from '../../../../store/slices/settings';
+import {
+    setContactDraft,
+    setShowContactModal,
+} from '../../../../store/slices/settings';
 import { useState } from 'react';
 import { colors } from '../../../../styles/colors.ts';
 import { useUser } from '../../../../store/selectors/program.ts';
@@ -25,6 +28,21 @@ export const ContactModal = () => {
     const [subject, setSubject] = useState('');
     const [message, setMessage] = useState('');
     const [agreementAccepted, setAgreementAccepted] = useState(false);
+    // GH-322: окно квоты открывает форму с готовым письмом. Письмо кладётся в
+    // поля один раз, пока его не сменит новое: дальше человек правит сам
+    const draft = useSelector(
+        (state: StorageState) => state.settings.contactDraft
+    );
+    const [appliedDraft, setAppliedDraft] = useState(draft);
+    if (draft && draft !== appliedDraft) {
+        setAppliedDraft(draft);
+        setSubject(draft.subject);
+        setMessage(draft.body);
+    }
+    const close = () => {
+        dispatch(setShowContactModal(false));
+        dispatch(setContactDraft(null));
+    };
 
     const t = dictionary.contact_modal;
 
@@ -53,10 +71,7 @@ export const ContactModal = () => {
     );
 
     return (
-        <Modal
-            showModal={showModal}
-            onClose={() => dispatch(setShowContactModal(false))}
-        >
+        <Modal showModal={showModal} onClose={close}>
             <div className="contact-modal">
                 <Typography
                     text={t.contact_email}
@@ -129,9 +144,7 @@ export const ContactModal = () => {
                                     color="gray"
                                     minimize={false}
                                     rounded={true}
-                                    onPress={() =>
-                                        dispatch(setShowContactModal(false))
-                                    }
+                                    onPress={() => close()}
                                 />
                             </div>
                         </form>

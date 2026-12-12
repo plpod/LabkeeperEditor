@@ -1,5 +1,5 @@
 import { Hunk, ProjectParameters } from '../../model/domain.ts';
-import { Rpi } from '../../model/rpi';
+import { HTTP_QUOTA_EXCEEDED, Rpi } from '../../model/rpi';
 import { ViewModelRepository } from '../repository';
 import { IdeService } from '../domain/IdeService.ts';
 import { LoaderService } from '../domain/LoaderService.ts';
@@ -35,6 +35,8 @@ interface DeleteOutcome {
     forbidden: boolean;
     /** Сервер держит проект и после повторов: прогон агента в другой вкладке */
     locked: boolean;
+    /** GH-322: откат вывел бы программу за квоту, об этом уже сказало окно квоты */
+    quota: boolean;
 }
 
 export class HunkService {
@@ -259,6 +261,7 @@ export class HunkService {
             unauth: false,
             forbidden: false,
             locked: false,
+            quota: false,
         };
         for (const id of hunkIds) {
             const result = await retryWhileLocked(() =>
@@ -282,6 +285,11 @@ export class HunkService {
                 continue;
             }
             outcome.failed += 1;
+            // остальные откаты пачки упрутся в ту же квоту
+            if (result.code === HTTP_QUOTA_EXCEEDED) {
+                outcome.quota = true;
+                break;
+            }
         }
         return outcome;
     };
@@ -314,7 +322,7 @@ export class HunkService {
             );
             return;
         }
-        if (outcome.failed === 0) {
+        if (outcome.failed === 0 || outcome.quota) {
             return;
         }
         this.repository.toast(failureMessage, 'error');
@@ -563,6 +571,7 @@ export class HunkService {
                 unauth: false,
                 forbidden: false,
                 locked: false,
+                quota: false,
             };
             while (this.backgroundAcceptQueue.length > 0) {
                 const batch = this.backgroundAcceptQueue.splice(0);
@@ -575,6 +584,7 @@ export class HunkService {
                 total.unauth = total.unauth || outcome.unauth;
                 total.forbidden = total.forbidden || outcome.forbidden;
                 total.locked = total.locked || outcome.locked;
+                total.quota = total.quota || outcome.quota;
                 // перечитываем внутри круга: пока список ехал, могла прийти новая пачка
                 await this.loadHunks();
             }

@@ -391,10 +391,15 @@ test('agent-stop-reason-QuotaExceeded-keeps-the-answer', async ({ page }) => {
     await expect(page.locator('.agent-chat__response-text')).toHaveText(
         'добавил два сегмента'
     );
+    // GH-322: квоту сервер называет в финале, а без неё оговорка общая
     await expect(page.locator('.agent-chat__notice-text')).toContainText(
-        'it tried to create a file larger than allowed'
+        'its next change would exceed a quota'
     );
     await expect(page.locator('.agent-chat__error-text')).toHaveCount(0);
+    // подробности и предложение поднять квоту в окне
+    await expect(page.locator('.quota-modal')).toContainText(
+        'The server did not say which quota is exceeded'
+    );
 });
 
 test('chat-column-does-not-break-on-a-narrow-window', async ({ page }) => {

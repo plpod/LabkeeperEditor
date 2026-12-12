@@ -34,7 +34,7 @@ import {
     ProjectTemplate,
     UserInfo,
 } from '../../model/domain.ts';
-import { BillingPricingResponse } from '../../model/rpi';
+import { BillingPricingResponse, QuotaViolation } from '../../model/rpi';
 import type { HunkMarks } from '../../model/domain.ts';
 
 import { Language, Translations } from '../dictionaries';
@@ -133,6 +133,8 @@ export type ChatMessage =
           reason: AgentErrorReason;
           /** Что агент успел изменить: показывается под текстом оговорки */
           changes?: AgentChangeSummary[];
+          /** GH-322: какие квоты превысила правка агента */
+          quotas?: QuotaViolation[];
       }
     | {
           kind: 'event';
@@ -356,6 +358,7 @@ export const mockViewModelState = (): MockViewModelRepository => {
     let compileAfterLoginRequest: CompileAfterLoginRequest | null = null;
     let templates: ProjectTemplate[] = [];
     let templatesRequestState: TemplatesRequestState = 'unknown';
+    let quotaNotice: QuotaNotice | null = null;
     return {
         mockState: () => mockViewModelState,
         scrollEditorToBottom: () => ({}),
@@ -749,6 +752,8 @@ export const mockViewModelState = (): MockViewModelRepository => {
                 (mockViewModelState.showPrivacyPolicyAcceptanceModal = v),
             setShowCrossBorderConsentModal: (v) =>
                 (mockViewModelState.showCrossBorderConsentModal = v),
+            quotaNotice: () => quotaNotice,
+            setQuotaNotice: (notice) => (quotaNotice = notice),
             setCaptchaBypassToken: (token) =>
                 (mockViewModelState.captchaBypassToken = token),
             setShowSearch: (v: boolean) => (mockViewModelState.showSearch = v),
@@ -945,6 +950,9 @@ export interface SettingsViewModelRepository {
 
     setShowPrivacyPolicyAcceptanceModal: (v: boolean) => void;
     setShowCrossBorderConsentModal: (v: boolean) => void;
+    /** GH-322: окно о превышенной квоте, null закрывает его */
+    quotaNotice: () => QuotaNotice | null;
+    setQuotaNotice: (notice: QuotaNotice | null) => void;
     setCaptchaBypassToken: (token?: string) => void;
     setTourVisibility: (visible: boolean) => void;
     setEditModeForFilename: (edit: boolean) => void;
@@ -997,6 +1005,15 @@ export interface BillingViewModelRepository {
 
 /** GH-224: почему окно входа открылось само, текст об этом стоит в окне */
 export type LoginReason = keyof Translations['authorization']['login_reasons'];
+
+/** GH-322: что человек делал, когда сервер отказал по квоте: от этого первая строка окна */
+export type QuotaOperation = keyof Translations['quota_modal']['operations'];
+
+/** GH-322: окно о превышенной квоте */
+export interface QuotaNotice {
+    operation: QuotaOperation;
+    quotas: QuotaViolation[];
+}
 
 export interface AuthViewModelRepository {
     currentView: () => AuthView;
