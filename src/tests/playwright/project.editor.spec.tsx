@@ -1720,44 +1720,45 @@ async function openProjectForHeaderTests(page: Page, isAuthenticated = true) {
 }
 
 /*
-Тест на ссылку в шапке: адрес репозитория, новая вкладка и видимая заливка иконки
+GH-345: ссылки на GitHub нет ни в шапке, ни в меню, пока её не включат константой
+SHOW_GITHUB_LINK. Проверяется у гостя и у вошедшего, на компьютере и на телефоне:
+у них разные наборы пунктов меню
  */
-test('github-link-in-header', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await openProjectForHeaderTests(page);
+for (const isAuthenticated of [false, true]) {
+    for (const viewport of [
+        { name: 'desktop', width: 1280, height: 900 },
+        { name: 'phone', width: 390, height: 844 },
+    ]) {
+        const who = isAuthenticated ? 'user' : 'guest';
+        test(`github-link-hidden-by-default-${who}-${viewport.name}`, async ({
+            page,
+        }) => {
+            await page.setViewportSize(viewport);
+            await openProjectForHeaderTests(page, isAuthenticated);
 
-    const link = page.getByRole('link', { name: 'GitHub' });
-    await expect(link).toBeVisible();
-    await expect(link).toHaveAttribute('href', ExternalLinks.github);
-    await expect(link).toHaveAttribute('target', '_blank');
-    await expect(link).toHaveAttribute('rel', /noopener/);
+            // меню рисует та же шапка, что и ссылку: дождались меню, значит ссылки нет, а не «ещё нет»
+            const menuTrigger = page.locator(
+                '.header-menu-select .select-header'
+            );
+            await expect(menuTrigger).toBeVisible();
+            await expect(
+                page.locator(`a[href="${ExternalLinks.github}"]`)
+            ).toHaveCount(0);
 
-    // заливка идёт от currentColor: с зашитым в svg тёмным цветом иконки на шапке не видно
-    const fill = await link
-        .locator('svg path')
-        .evaluate((node) => getComputedStyle(node).fill);
-    const color = await link.evaluate((node) => getComputedStyle(node).color);
-    expect(fill).toBe(color);
-});
-
-/*
-Тест на телефонную ширину: иконка уступает место названию проекта, ссылка уходит в меню
- */
-test('github-link-moves-to-menu-on-mobile', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await openProjectForHeaderTests(page);
-
-    // меню рисует та же шапка, что и иконку: дождались меню, значит иконки нет, а не «ещё нет»
-    const menuTrigger = page.locator('.header-menu-select .select-header');
-    await expect(menuTrigger).toBeVisible();
-
-    await expect(page.locator('.github-link')).toHaveCount(0);
-
-    await menuTrigger.click();
-    await expect(
-        page.getByRole('listitem').filter({ hasText: /^GitHub$/ })
-    ).toBeVisible();
-});
+            await menuTrigger.click();
+            const options = page.locator(
+                '.header-menu-select .select-options li'
+            );
+            // пункт «Связаться с нами» есть в обоих меню: список открылся целиком
+            await expect(
+                options.filter({ hasText: /Contact us|Связаться/ })
+            ).toBeVisible();
+            await expect(options.filter({ hasText: /^GitHub$/ })).toHaveCount(
+                0
+            );
+        });
+    }
+}
 
 /*
 Тест на меню: вместо примеров на главной пункт «Шаблоны» открывает каталог шаблонов

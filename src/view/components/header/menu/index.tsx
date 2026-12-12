@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { ReactNode, useCallback, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { matchPath, useLocation, useNavigate } from 'react-router-dom';
 
@@ -6,7 +6,10 @@ import { controller } from '../../../../main.tsx';
 import { Events } from '../../../../model/service/ObserverService.ts';
 import { Routes } from '../../../../viewModel/routes.ts';
 import { WikiLinks } from '../../../../viewModel/wiki.ts';
-import { ExternalLinks } from '../../../../viewModel/externalLinks.ts';
+import {
+    ExternalLinks,
+    SHOW_GITHUB_LINK,
+} from '../../../../viewModel/externalLinks.ts';
 import { Select } from '../../select';
 import { SelectItem } from '../../select/model.ts';
 import {
@@ -25,7 +28,7 @@ import {
 } from '../../../store/slices/settings';
 import { Language, LANGUAGE_NAMES } from '../../../../viewModel/dictionaries';
 import { useIsMobile } from '../../../hooks/useMobile';
-import { DotssIcon } from '../../../icons';
+import { DotssIcon, GithubIcon } from '../../../icons';
 import { LogoutConfirmModal } from '../logout-confirm-modal';
 
 type HeaderMenuItem = {
@@ -33,6 +36,7 @@ type HeaderMenuItem = {
     item: string;
     onClick: () => void;
     separatorAfter?: boolean;
+    icon?: ReactNode;
 };
 
 const SITE_ORIGIN = window.location.origin;
@@ -108,6 +112,22 @@ export const HeaderMenu = () => {
         [languageMenuItems]
     );
 
+    // GH-345: ссылка на GitHub живёт только в меню, на любой ширине, и по умолчанию скрыта
+    const githubMenuItems = useMemo(
+        (): HeaderMenuItem[] =>
+            SHOW_GITHUB_LINK
+                ? [
+                      {
+                          title: dictionary.header_menu.github,
+                          item: 'github',
+                          onClick: () => openExternal(ExternalLinks.github),
+                          icon: <GithubIcon aria-hidden />,
+                      },
+                  ]
+                : [],
+        [dictionary.header_menu.github, openExternal]
+    );
+
     const publicMenuItems: HeaderMenuItem[] = useMemo(
         () =>
             withMobileLanguageItem([
@@ -126,16 +146,7 @@ export const HeaderMenu = () => {
                     item: 'wiki',
                     onClick: openWiki,
                 },
-                // на настольной ширине та же ссылка уже висит иконкой в шапке
-                ...(isMobile
-                    ? [
-                          {
-                              title: dictionary.header_menu.github,
-                              item: 'github',
-                              onClick: () => openExternal(ExternalLinks.github),
-                          },
-                      ]
-                    : []),
+                ...githubMenuItems,
                 {
                     title: dictionary.header_menu.about,
                     item: 'about',
@@ -159,8 +170,8 @@ export const HeaderMenu = () => {
         [
             dictionary,
             dispatch,
+            githubMenuItems,
             isEditorPage,
-            isMobile,
             navigate,
             openContactModal,
             openExternal,
@@ -215,16 +226,7 @@ export const HeaderMenu = () => {
                     item: 'wiki',
                     onClick: openWiki,
                 },
-                // на настольной ширине та же ссылка уже висит иконкой в шапке
-                ...(isMobile
-                    ? [
-                          {
-                              title: dictionary.header_menu.github,
-                              item: 'github',
-                              onClick: () => openExternal(ExternalLinks.github),
-                          },
-                      ]
-                    : []),
+                ...githubMenuItems,
                 {
                     title: dictionary.header_menu.about,
                     item: 'about',
@@ -245,6 +247,7 @@ export const HeaderMenu = () => {
         [
             dictionary,
             dispatch,
+            githubMenuItems,
             isEditorPage,
             isMobile,
             isProjectPage,
@@ -273,6 +276,7 @@ export const HeaderMenu = () => {
             const option = {
                 label: item.title,
                 value: index,
+                icon: item.icon,
             };
 
             return item.separatorAfter

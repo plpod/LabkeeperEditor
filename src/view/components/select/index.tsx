@@ -37,6 +37,17 @@ const getOptionKey = (option: SelectItem, index: number): Key => {
     return option.value;
 };
 
+/** Подпись пункта; значок, если есть, слева от неё */
+const OptionContent = ({ option }: { option: SelectOption }) =>
+    option.icon ? (
+        <span className="select-option__with-icon">
+            <span className="select-option__icon">{option.icon}</span>
+            {option.label}
+        </span>
+    ) : (
+        <>{option.label}</>
+    );
+
 export const Select = ({
     title,
     titleClassName,
@@ -207,7 +218,7 @@ export const Select = ({
                                 key={getOptionKey(option, index)}
                                 className="select-width-measurer__option"
                             >
-                                {option.label}
+                                <OptionContent option={option} />
                             </div>
                         )
                     )}
@@ -269,7 +280,7 @@ export const Select = ({
                                 key={getOptionKey(option, index)}
                                 onClick={() => handleOptionClick(option)}
                             >
-                                {option.label}
+                                <OptionContent option={option} />
                             </li>
                         )
                     )}

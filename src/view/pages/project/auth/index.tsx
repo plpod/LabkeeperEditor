@@ -1,7 +1,7 @@
 import { Typography } from '../../../components/typography';
 import { colors } from '../../../styles/colors.ts';
 import { Button } from '../../../components/button';
-import { Login2Icon } from '../../../icons';
+import { YandexLogoIcon } from '../../../icons';
 import { Modal } from '../../../components/modal';
 import { useSelector, useDispatch } from 'react-redux';
 import { useDictionary } from '../../../store/selectors/translations.ts';
@@ -317,7 +317,7 @@ const LoginView = () => {
                             type="rounded"
                             titleIcon={
                                 provider.toLowerCase() === 'yandex'
-                                    ? () => <Login2Icon />
+                                    ? () => <YandexLogoIcon />
                                     : undefined
                             }
                             minimize={false}

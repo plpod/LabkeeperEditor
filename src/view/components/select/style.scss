@@ -369,3 +369,21 @@
         border-radius: 40px;
     }
 }
+
+// GH-345: значок пункта стоит слева и не сдвигает подпись по вертикали
+.labkeeper_select .select-option__with-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.labkeeper_select .select-option__icon {
+    display: inline-flex;
+    line-height: 0;
+
+    svg {
+        width: 18px;
+        height: 18px;
+    }
+}

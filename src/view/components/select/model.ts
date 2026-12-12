@@ -5,6 +5,8 @@ export type SelectOption = {
     label: string;
     separator?: false;
     info?: false;
+    /** Значок слева от подписи */
+    icon?: ReactNode;
 };
 
 export type SelectSeparator = {
