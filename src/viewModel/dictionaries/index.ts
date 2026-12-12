@@ -223,6 +223,20 @@ export interface Translations {
         polyglossia_with_pdflatex: string;
         fix_use_pdflatex: string;
         fix_replace_polyglossia: string;
+        // GH-340
+        rule_outside_table: string;
+        centering_in_table: string;
+        unbalanced_braces: string;
+        package_missing: string;
+        fix_close_environment: string;
+        fix_replace_file_name: string;
+        fix_add_arraybackslash: string;
+        fix_add_package: string;
+        // GH-342
+        truncated_code: string;
+        // GH-349
+        cyrillic_label: string;
+        fix_use_asbuk: string;
     };
     latex_compiler: {
         label: string;

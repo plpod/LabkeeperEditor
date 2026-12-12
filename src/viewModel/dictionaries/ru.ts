@@ -234,7 +234,7 @@ export const ru: Translations = {
         listing_unicode:
             'listings под pdfLaTeX не понимает в листинге символы не из ASCII ({place}): {chars}. Кнопка заменит особые дефисы и кавычки обычными, а для кириллицы добавит её описание для listings.',
         file_not_found:
-            'Файла {file} нет в проекте ({place}). Загрузите его в менеджере файлов под этим же именем: класс или пакет вуза, картинку, библиографию.',
+            'Файла {file} нет в проекте ({place}). Загрузите его в менеджере файлов под этим же именем (класс или пакет вуза, картинку, библиографию) или проверьте имя в коде.',
         unknown_environment:
             'Окружения {environment} нет ({place}): проверьте название или подключите пакет, в котором оно описано.',
         font_without_cyrillic:
@@ -252,6 +252,23 @@ export const ru: Translations = {
             'polyglossia работает только в XeLaTeX ({place}), а остальная преамбула написана для pdfLaTeX (T2A, inputenc). Переключать на XeLaTeX не нужно: там пропадёт кириллица. Замените polyglossia на babel.',
         fix_use_pdflatex: 'Вернуть pdfLaTeX',
         fix_replace_polyglossia: 'Заменить на babel',
+        rule_outside_table:
+            '\\hline, \\midrule и \\specialrule работают только внутри таблицы ({place}). Линию на всю ширину рисуют так: \\noindent\\rule{\\linewidth}{0.4pt}.',
+        centering_in_table:
+            '\\centering в ячейке таблицы подменяет \\\\, и строка не заканчивается ({place}). Поставьте после него \\arraybackslash или закончите строку \\tabularnewline.',
+        unbalanced_braces:
+            'Скобки не сходятся: лишняя } или незакрытая { ({place}). Так бывает, когда строку многострочной команды закомментировали через %: скобка уходит в комментарий вместе со строкой.',
+        package_missing:
+            'Нужен пакет {package} ({place}): допишите \\usepackage{{package}} в преамбулу.',
+        fix_close_environment: 'Дописать \\end{{environment}}',
+        fix_replace_file_name: 'Заменить на {suggestion}',
+        fix_add_arraybackslash: 'Добавить \\arraybackslash',
+        fix_add_package: 'Добавить \\usepackage{{package}}',
+        truncated_code:
+            'Похоже, код скопирован не полностью ({place}): окружение {environment} не закрыто, а последняя строка оборвана. Вставьте код целиком.',
+        cyrillic_label:
+            'В label= после \\ стоит русская буква {command} ({place}): это не команда, и буквы пунктов пропали. Для пунктов а) б) в) нужна команда \\asbuk*: label=\\asbuk*).',
+        fix_use_asbuk: 'Заменить на \\asbuk*',
     },
     latex_compiler: {
         label: 'Компилятор LaTeX',

@@ -1338,6 +1338,94 @@ describe('latex hint fixes', () => {
         );
     });
 
+    // GH-340
+    test('close_environment дописывает \\end перед \\end{document}', async () => {
+        const ctx = await latexProject(
+            '\\documentclass{article}\n\\begin{document}\n\\begin{itemize}\n\\item one',
+            'Text\n\\end{document}'
+        );
+
+        expect(
+            await ctx.programEditorService.applyLatexHintFix(
+                { fix: 'close_environment' },
+                ''
+            )
+        ).toBe(true);
+
+        // \\end{document} в концовке закрывает и документ, и список перед ним
+        expect(texts(ctx)).toEqual([
+            '\\documentclass{article}\n\\begin{document}\n\\begin{itemize}\n\\item one',
+            'Text\n\\end{itemize}\n\\end{document}',
+        ]);
+    });
+
+    test('replace_file_name меняет имя ненайденного файла на найденное', async () => {
+        const ctx = await latexProject(
+            '\\includegraphics{fig.png}\n\\includegraphics{myfig.png}'
+        );
+
+        await ctx.programEditorService.applyLatexHintFix(
+            {
+                fix: 'replace_file_name',
+                file: 'fig.png',
+                suggestion: 'fig.jpg',
+            },
+            ''
+        );
+
+        expect(texts(ctx)).toEqual([
+            '\\includegraphics{fig.jpg}\n\\includegraphics{myfig.png}',
+        ]);
+    });
+
+    test('add_package ставит пакет в свою преамбулу', async () => {
+        const ctx = await latexProject(
+            '\\documentclass{article}\n\\begin{document}\n\\begin{figure}[H]\nx\n\\end{figure}\n\\end{document}'
+        );
+
+        await ctx.programEditorService.applyLatexHintFix(
+            { fix: 'add_package', package: 'float' },
+            ''
+        );
+
+        expect(texts(ctx)[0]).toBe(
+            '\\documentclass{article}\n\\usepackage{float}\n\\begin{document}\n\\begin{figure}[H]\nx\n\\end{figure}\n\\end{document}'
+        );
+    });
+
+    test('add_arraybackslash чинит \\centering в ячейках', async () => {
+        const ctx = await latexProject(
+            '\\begin{tabular}{p{1cm}p{1cm}}\n\\centering A & \\centering B \\\\\n\\end{tabular}'
+        );
+
+        await ctx.programEditorService.applyLatexHintFix(
+            { fix: 'add_arraybackslash' },
+            ''
+        );
+
+        expect(texts(ctx)).toEqual([
+            '\\begin{tabular}{p{1cm}p{1cm}}\n\\centering\\arraybackslash A & \\centering\\arraybackslash B \\\\\n\\end{tabular}',
+        ]);
+    });
+
+    // GH-349
+    test('use_asbuk меняет \\а на \\asbuk* и добавляет счётчик', async () => {
+        const ctx = await latexProject(
+            '\\documentclass{article}\n\\usepackage{enumitem}\n\\begin{document}\n\\begin{enumerate}[label=\\а)]\n\\item x\n\\end{enumerate}\n\\end{document}'
+        );
+
+        expect(
+            await ctx.programEditorService.applyLatexHintFix(
+                { fix: 'use_asbuk' },
+                ''
+            )
+        ).toBe(true);
+
+        expect(texts(ctx)[0]).toBe(
+            '\\documentclass{article}\n\\usepackage{enumitem}\n\\makeatletter\n\\AddEnumerateCounter{\\asbuk}{\\@asbuk}{б}\n\\makeatother\n\\begin{document}\n\\begin{enumerate}[label=\\asbuk*)]\n\\item x\n\\end{enumerate}\n\\end{document}'
+        );
+    });
+
     test('nothing to fix gives false and keeps the program', async () => {
         const ctx = await latexProject('plain text');
 

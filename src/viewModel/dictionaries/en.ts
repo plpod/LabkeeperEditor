@@ -229,7 +229,7 @@ export const en: Translations = {
         listing_unicode:
             'Under pdfLaTeX, listings cannot read non-ASCII characters in a listing ({place}): {chars}. The button replaces special hyphens and quotes with plain ones and adds a Cyrillic description for listings.',
         file_not_found:
-            'The file {file} is not in the project ({place}). Upload it in the file manager under the same name: a university class or package, an image, a bibliography.',
+            'The file {file} is not in the project ({place}). Upload it in the file manager under the same name (a university class or package, an image, a bibliography) or check the name in the code.',
         unknown_environment:
             'There is no {environment} environment ({place}): check the name or load the package that defines it.',
         font_without_cyrillic:
@@ -247,6 +247,23 @@ export const en: Translations = {
             'polyglossia only works in XeLaTeX ({place}), while the rest of the preamble is written for pdfLaTeX (T2A, inputenc). Do not switch to XeLaTeX: Cyrillic would disappear there. Replace polyglossia with babel.',
         fix_use_pdflatex: 'Switch back to pdfLaTeX',
         fix_replace_polyglossia: 'Replace with babel',
+        rule_outside_table:
+            '\\hline, \\midrule and \\specialrule work only inside a table ({place}). A full-width line is drawn with \\noindent\\rule{\\linewidth}{0.4pt}.',
+        centering_in_table:
+            '\\centering in a table cell takes over \\\\, so the row never ends ({place}). Put \\arraybackslash after it or end the row with \\tabularnewline.',
+        unbalanced_braces:
+            'Braces do not match: an extra } or an unclosed { ({place}). This often happens when a line of a multi-line command is commented out with %: the brace goes into the comment with the line.',
+        package_missing:
+            'The {package} package is needed ({place}): add \\usepackage{{package}} to the preamble.',
+        fix_close_environment: 'Add \\end{{environment}}',
+        fix_replace_file_name: 'Replace with {suggestion}',
+        fix_add_arraybackslash: 'Add \\arraybackslash',
+        fix_add_package: 'Add \\usepackage{{package}}',
+        truncated_code:
+            'The code seems to be copied only in part ({place}): the {environment} environment is not closed and the last line is cut off. Paste the whole code.',
+        cyrillic_label:
+            'label= has a Russian letter {command} after the backslash ({place}): it is not a command, so the item letters are gone. Items а) б) в) need the \\asbuk* command: label=\\asbuk*).',
+        fix_use_asbuk: 'Replace with \\asbuk*',
     },
     latex_compiler: {
         label: 'LaTeX compiler',

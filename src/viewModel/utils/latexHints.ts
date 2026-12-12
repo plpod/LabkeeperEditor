@@ -42,7 +42,16 @@ export type LatexHintKind =
     | 'font_without_cyrillic'
     // GH-313
     | 'back_to_pdflatex'
-    | 'polyglossia_with_pdflatex';
+    | 'polyglossia_with_pdflatex'
+    // GH-340
+    | 'rule_outside_table'
+    | 'centering_in_table'
+    | 'unbalanced_braces'
+    | 'package_missing'
+    // GH-342
+    | 'truncated_code'
+    // GH-349
+    | 'cyrillic_label';
 
 /** Что умеет починить кнопка подсказки */
 export type LatexHintFix =
@@ -62,7 +71,14 @@ export type LatexHintFix =
     | 'rename_environment'
     | 'set_cyrillic_fonts'
     | 'use_pdflatex'
-    | 'replace_polyglossia';
+    | 'replace_polyglossia'
+    // GH-340
+    | 'close_environment'
+    | 'replace_file_name'
+    | 'add_arraybackslash'
+    | 'add_package'
+    // GH-349
+    | 'use_asbuk';
 
 export interface LatexHint {
     kind: LatexHintKind;
@@ -85,6 +101,8 @@ export interface LatexHint {
     suggestion?: string;
     /** Шрифты без кириллицы: основной, без засечек, моноширинный */
     fonts?: FontFamily[];
+    /** GH-340: пакет, который нужно подключить */
+    package?: string;
 }
 
 /** GH-328: семейство шрифта, у которого нет кириллицы */
@@ -384,12 +402,35 @@ const VERBATIM = new Set([
 
 const ENVIRONMENT_TOKEN = /\\(begin|end)\s*\{([^}]+)\}/g;
 
-/** Первое окружение, которое открыто и не закрыто: в каком сегменте и на какой строке */
+/** Где в тексте сегмента дописать \end незакрытого окружения: номер сегмента с нуля и смещение */
+interface ClosePlace {
+    index: number;
+    at: number;
+}
+
+interface UnclosedEnvironment {
+    environment: string;
+    segment: number;
+    line: number;
+    /** Сегмент с нуля и смещение \begin этого окружения */
+    index: number;
+    offset: number;
+    /** GH-340: куда встаёт \end, чтобы окружение закрылось там, где задумано */
+    close: ClosePlace;
+}
+
+/**
+ * Первое окружение, которое открыто и не закрыто: в каком сегменте и на какой
+ * строке. \end дописывается перед \end внешнего окружения, которое его
+ * закрыло, а у оставшегося открытым перед \end{document} своего сегмента или
+ * в конец сегмента
+ */
 function unclosedEnvironment(
     sources: LatexSource[]
-): { environment: string; segment: number; line: number } | null {
-    const open: { environment: string; segment: number; line: number }[] = [];
-    let unclosed: (typeof open)[number] | null = null;
+): UnclosedEnvironment | null {
+    type Open = Omit<UnclosedEnvironment, 'close'>;
+    const open: Open[] = [];
+    let unclosed: UnclosedEnvironment | null = null;
     let verbatim: string | null = null;
     for (const source of sources) {
         for (const token of source.text.matchAll(ENVIRONMENT_TOKEN)) {
@@ -403,7 +444,12 @@ function unclosedEnvironment(
                 continue;
             }
             if (kind === 'begin') {
-                open.push({ environment, ...placeOf(source, token.index) });
+                open.push({
+                    environment,
+                    ...placeOf(source, token.index),
+                    index: source.index,
+                    offset: token.index,
+                });
                 if (VERBATIM.has(environment)) {
                     verbatim = environment;
                 }
@@ -418,14 +464,111 @@ function unclosedEnvironment(
             }
             // \end закрыл внешнее окружение: всё, что открыто внутри, осталось без \end
             if (at < open.length - 1 && !unclosed) {
-                unclosed = open[at + 1];
+                unclosed = {
+                    ...open[at + 1],
+                    close: { index: source.index, at: token.index },
+                };
             }
             open.length = at;
         }
     }
+    if (unclosed) {
+        return unclosed;
+    }
     // без \end{document} документ закроет сервер или карточка концовки
-    const left = open.filter((entry) => entry.environment !== 'document');
-    return unclosed ?? left[0] ?? null;
+    const left = open.find((entry) => entry.environment !== 'document');
+    if (!left) {
+        return null;
+    }
+    const source = sources.find((item) => item.index === left.index);
+    const text = source?.text ?? '';
+    const documentEnd = /\\end\s*\{document\}/g;
+    documentEnd.lastIndex = left.offset;
+    const end = documentEnd.exec(text);
+    return {
+        ...left,
+        close: { index: left.index, at: end ? end.index : text.length },
+    };
+}
+
+/** Строка встаёт отдельной строкой; отступ строки, перед которой она встала, остаётся у той */
+function insertLine(text: string, at: number, line: string): string {
+    const lineStart = text.lastIndexOf('\n', at - 1) + 1;
+    const from = text.slice(lineStart, at).trim() === '' ? lineStart : at;
+    const before = text.slice(0, from);
+    const after = text.slice(from);
+    const prefix = before && !before.endsWith('\n') ? '\n' : '';
+    const suffix = after && !after.startsWith('\n') ? '\n' : '';
+    return `${before}${prefix}${line}${suffix}${after}`;
+}
+
+/**
+ * GH-340: кнопка «Дописать \end{…}» у незакрытого окружения. null, если
+ * незакрытого окружения уже нет
+ */
+export function closeUnclosedEnvironment(
+    segments: Segment[]
+): { index: number; text: string } | null {
+    const unclosed = unclosedEnvironment(latexSources(segments));
+    if (!unclosed) {
+        return null;
+    }
+    const { index, at } = unclosed.close;
+    return {
+        index,
+        text: insertLine(
+            segments[index].text,
+            at,
+            `\\end{${unclosed.environment}}`
+        ),
+    };
+}
+
+/**
+ * GH-342: код из чата с нейросетью часто вставлен не целиком. Окружение
+ * осталось открытым, а последняя строка оборвана: команда без аргументов,
+ * незакрытая скобка или путь TikZ без точки с запятой. Тогда советы добавить
+ * пакет или дописать \end не помогут. Если в том же сегменте после окружения
+ * есть \end{document}, документ целый и не оборван
+ */
+function truncatedCode(
+    sources: LatexSource[],
+    unclosed: UnclosedEnvironment
+): { segment: number; line: number } | null {
+    const source = sources.find((item) => item.index === unclosed.index);
+    if (!source) {
+        return null;
+    }
+    const tail = source.text.slice(unclosed.offset).trimEnd();
+    if (/\\end\s*\{document\}/.test(tail) || !tail) {
+        return null;
+    }
+    const lastLine = tail.slice(tail.lastIndexOf('\n') + 1);
+    // фигурные скобки по всему окружению. Квадратные считаем только у
+    // параметров команды: в тексте бывают интервалы вроде [0, 1)
+    let braces = 0;
+    for (let at = 0; at < tail.length; at++) {
+        if (tail[at] === '\\') {
+            at++;
+            continue;
+        }
+        braces += tail[at] === '{' ? 1 : tail[at] === '}' ? -1 : 0;
+    }
+    const tikzPath =
+        unclosed.environment === 'tikzpicture' &&
+        /\\(draw|filldraw|fill|path|node|coordinate|shade)\b/.test(lastLine) &&
+        !/[;}]\s*$/.test(lastLine);
+    const cut =
+        braces > 0 ||
+        // параметры команды не закрыты: \draw[red, very
+        /\\[A-Za-z@]+\*?\s*\[[^\]]*$/.test(lastLine) ||
+        // команда без аргументов, в том числе с одними [параметрами]: \draw[red]
+        /\\[A-Za-z@]+\*?\s*(\[[^\]]*\]\s*)?$/.test(lastLine) ||
+        /[,=+(-]$/.test(lastLine) ||
+        tikzPath;
+    return cut
+        ? placeOf(source, unclosed.offset + tail.length - lastLine.length)
+        : null;
 }
 
 /** \begin{axis} ... \end{axis} с \foreach и \pgfmathsetmacro внутри */
@@ -510,10 +653,13 @@ export function detectLatexHints({
     segments,
     errors,
     compiler,
+    files = [],
 }: {
     segments: Segment[];
     errors: CompileErrorResult[];
     compiler?: LatexCompiler;
+    /** GH-340: пути файлов человека в проекте, чтобы предложить похожий вместо ненайденного */
+    files?: readonly string[];
 }): LatexHint[] {
     const sources = latexSources(segments);
     // GH-328: символ, которого нет в pdfLaTeX, бывает и в одних Markdown-сегментах
@@ -552,9 +698,21 @@ export function detectLatexHints({
         hints.push({ kind: 'preamble_in_body', ...(place ?? {}) });
     }
 
+    // GH-342: код вставлен не целиком, и советы про пакет и \end не помогут
+    const unclosed = failed ? unclosedEnvironment(sources) : null;
+    const truncated = unclosed ? truncatedCode(sources, unclosed) : null;
+    if (unclosed && truncated) {
+        hints.push({
+            kind: 'truncated_code',
+            environment: unclosed.environment,
+            ...truncated,
+        });
+    }
+
     const tikzUsed = sources.some((source) => TIKZ_USED.test(source.text));
     const tikzLoaded = sources.some((source) => TIKZ_LOADED.test(source.text));
     if (
+        !truncated &&
         tikzUsed &&
         !tikzLoaded &&
         has(
@@ -642,15 +800,17 @@ export function detectLatexHints({
         }
     }
 
-    const missingFile = messages
-        .map((message) => FILE_NOT_FOUND.exec(message)?.[1])
-        .find(Boolean);
+    const missingFile = messages.map(missingFileOf).find(Boolean);
     if (missingFile) {
         const name = missingFile.replace(/\.(cls|sty|tex)$/, '');
+        // GH-340: рядом лежит тот же файл с другим расширением или регистром
+        const similar = similarProjectFile(missingFile, files);
         hints.push({
             kind: 'file_not_found',
-            fix: 'open_files',
             file: missingFile,
+            ...(similar
+                ? { fix: 'replace_file_name' as const, suggestion: similar }
+                : { fix: 'open_files' as const }),
             ...(firstMatch(sources, new RegExp(escapeRegExp(name))) ?? {}),
         });
     }
@@ -658,7 +818,27 @@ export function detectLatexHints({
     const undefinedEnvironment = messages
         .map((message) => /Environment (\S+) undefined/.exec(message)?.[1])
         .find((name) => name && name !== 'tikzpicture');
-    if (undefinedEnvironment) {
+    const beginOf = (environment: string) =>
+        new RegExp(
+            String.raw`\\begin\s*\{\s*${escapeRegExp(environment)}\s*\}`
+        );
+    // GH-340: окружение из пакета, который не подключён: называем пакет
+    const environmentPackage = undefinedEnvironment
+        ? ENVIRONMENT_PACKAGES[undefinedEnvironment]
+        : undefined;
+    if (
+        undefinedEnvironment &&
+        environmentPackage &&
+        !usesPackage(sources, environmentPackage)
+    ) {
+        hints.push({
+            kind: 'package_missing',
+            fix: 'add_package',
+            package: environmentPackage,
+            environment: undefinedEnvironment,
+            ...(firstMatch(sources, beginOf(undefinedEnvironment)) ?? {}),
+        });
+    } else if (undefinedEnvironment) {
         const suggestion = nearestEnvironment(undefinedEnvironment);
         hints.push({
             kind: 'unknown_environment',
@@ -666,13 +846,67 @@ export function detectLatexHints({
             ...(suggestion
                 ? { fix: 'rename_environment' as const, suggestion }
                 : {}),
-            ...(firstMatch(
-                sources,
-                new RegExp(
-                    String.raw`\\begin\s*\{\s*${escapeRegExp(undefinedEnvironment)}\s*\}`
-                )
-            ) ?? {}),
+            ...(firstMatch(sources, beginOf(undefinedEnvironment)) ?? {}),
         });
+    } else if (
+        has(messages, /Unknown float option `H'/) &&
+        !usesPackage(sources, 'float')
+    ) {
+        hints.push({
+            kind: 'package_missing',
+            fix: 'add_package',
+            package: 'float',
+            ...(firstMatch(sources, FLOAT_H) ?? {}),
+        });
+    }
+
+    // GH-340: «Misplaced \noalign» бывает от \centering в колонке p{} и от линии вне таблицы
+    if (has(messages, /Misplaced \\noalign|Extra alignment tab/)) {
+        const place = centeringInTable(sources);
+        if (place) {
+            hints.push({
+                kind: 'centering_in_table',
+                fix: 'add_arraybackslash',
+                ...place,
+            });
+        }
+    }
+    if (has(messages, /Misplaced \\noalign/)) {
+        const place = ruleOutsideTable(sources);
+        if (place) {
+            hints.push({ kind: 'rule_outside_table', ...place });
+        }
+    }
+
+    // GH-340: лишняя } или незакрытая {, часто после комментария через %
+    if (
+        has(
+            messages,
+            /Too many \}'s|Paragraph ended before \\[A-Za-z@]+ was complete|File ended while scanning use of|Runaway argument/
+        )
+    ) {
+        hints.push({
+            kind: 'unbalanced_braces',
+            ...(unbalancedBrace(sources) ?? {}),
+        });
+    }
+
+    // GH-349: \а в label= не команда, буквы пунктов пропадают
+    if (has(messages, /Invalid UTF-8 byte|Undefined control sequence/)) {
+        const place = firstMatch(sources, CYRILLIC_LABEL);
+        if (place) {
+            const letter = sources
+                .map((source) => globalOf(CYRILLIC_LABEL).exec(source.text))
+                .find(Boolean)?.[1];
+            hints.push({
+                kind: 'cyrillic_label',
+                command: `\\${letter ?? ''}`,
+                ...(hasOwnPreamble(segments)
+                    ? { fix: 'use_asbuk' as const }
+                    : {}),
+                ...place,
+            });
+        }
     }
 
     if (compiler === 'xelatex') {
@@ -771,11 +1005,20 @@ export function detectLatexHints({
         });
     }
 
-    if (failed) {
-        const unclosed = unclosedEnvironment(sources);
-        if (unclosed) {
-            hints.push({ kind: 'unclosed_environment', ...unclosed });
-        }
+    // GH-340: у неизвестного окружения совет дописать \end не поможет, а у
+    // оборванного кода есть своя подсказка
+    if (
+        unclosed &&
+        !truncated &&
+        unclosed.environment !== undefinedEnvironment
+    ) {
+        hints.push({
+            kind: 'unclosed_environment',
+            fix: 'close_environment',
+            environment: unclosed.environment,
+            segment: unclosed.segment,
+            line: unclosed.line,
+        });
     }
 
     // сборка проходит без ошибок, а второй документ молча пропадает
@@ -1332,7 +1575,211 @@ export const needsListingsCyrillic = (segments: Segment[]): boolean => {
 };
 
 /** «File `x.cls' not found» и «File `x.png' not found: using draft setting» */
-const FILE_NOT_FOUND = /File [`']([^`']+)' not found/;
+/** Имя файла, которого нет: pdfLaTeX пишет «File `x' not found», XeLaTeX про картинку (GH-340) свою фразу */
+const FILE_NOT_FOUND = [
+    /File [`']([^`']+)' not found/,
+    /Unable to load picture or PDF file '([^']+)'/,
+];
+
+const missingFileOf = (message: string): string | undefined =>
+    FILE_NOT_FOUND.map((pattern) => pattern.exec(message)?.[1]).find(Boolean);
+
+const withoutExtension = (path: string) => path.replace(/\.[^./]+$/, '');
+
+/**
+ * GH-340: файл проекта, который человек, видимо, и имел в виду: то же имя в
+ * другом регистре или с другим расширением (fig.png вместо fig.jpg). Только
+ * если такой ровно один, иначе выбирать за человека нельзя
+ */
+export function similarProjectFile(
+    missing: string,
+    files: readonly string[]
+): string | undefined {
+    const wanted = missing.replace(/^\.\//, '');
+    if (files.includes(wanted)) {
+        return undefined;
+    }
+    const lower = wanted.toLowerCase();
+    const base = withoutExtension(wanted).toLowerCase();
+    const candidates = files.filter(
+        (file) =>
+            file.toLowerCase() === lower ||
+            withoutExtension(file).toLowerCase() === base
+    );
+    return candidates.length === 1 ? candidates[0] : undefined;
+}
+
+/** Окружения таблиц: внутри них \hline и \midrule на своём месте */
+const TABLE_ENVIRONMENT =
+    /^(tabular\*?|tabularx|tabulary|longtable\*?|array|supertabular|xtabular|tblr|longtblr|NiceTabular|tabu)$/;
+
+/** Тело таблиц в коде сегмента: от \begin до \end, включая описание колонок */
+function tableRanges(code: string): [number, number][] {
+    const ranges: [number, number][] = [];
+    const open: { name: string; at: number }[] = [];
+    for (const token of code.matchAll(ENVIRONMENT_TOKEN)) {
+        const [, kind, raw] = token;
+        const name = raw.trim();
+        if (!TABLE_ENVIRONMENT.test(name)) {
+            continue;
+        }
+        if (kind === 'begin') {
+            open.push({ name, at: token.index });
+            continue;
+        }
+        const at = open.map((entry) => entry.name).lastIndexOf(name);
+        if (at < 0) {
+            continue;
+        }
+        // вложенная таблица лежит внутри внешней, отдельно её не считаем
+        if (at === 0) {
+            ranges.push([open[0].at, token.index]);
+        }
+        open.length = at;
+    }
+    if (open.length > 0) {
+        ranges.push([open[0].at, code.length]);
+    }
+    return ranges;
+}
+
+const inRanges = (ranges: [number, number][], at: number) =>
+    ranges.some(([from, to]) => at >= from && at < to);
+
+/** Линии таблицы: вне таблицы TeX отвечает «Misplaced \noalign» */
+const TABLE_RULE =
+    /\\(hline|midrule|toprule|bottomrule|specialrule|cline|cmidrule)\b/g;
+
+/** GH-340: \hline или \specialrule стоит вне таблицы */
+function ruleOutsideTable(sources: LatexSource[]) {
+    for (const source of sources) {
+        const tables = tableRanges(source.text);
+        for (const rule of source.text.matchAll(TABLE_RULE)) {
+            if (!inRanges(tables, rule.index)) {
+                return placeOf(source, rule.index);
+            }
+        }
+    }
+    return null;
+}
+
+/**
+ * \centering в ячейке колонки p{} подменяет \\, и строка таблицы не
+ * заканчивается: «Misplaced \noalign» и «Extra alignment tab». После него
+ * нужен \arraybackslash
+ */
+const ALIGNMENT_IN_CELL =
+    /\\(centering|raggedright|raggedleft)\b(?!\s*\\arraybackslash)/g;
+
+function alignmentInTables(code: string): number[] {
+    const tables = tableRanges(code);
+    return Array.from(code.matchAll(ALIGNMENT_IN_CELL))
+        .filter((match) => inRanges(tables, match.index))
+        .map((match) => match.index + match[0].length);
+}
+
+function centeringInTable(sources: LatexSource[]) {
+    for (const source of sources) {
+        const [first] = alignmentInTables(source.text);
+        if (first !== undefined) {
+            return placeOf(source, first);
+        }
+    }
+    return null;
+}
+
+/** Исправление: \arraybackslash после \centering и его соседей в таблицах */
+export function addArraybackslash(text: string): string {
+    const inserts = alignmentInTables(latexCode(text)).map((at) => ({
+        at,
+        text: '\\arraybackslash',
+    }));
+    return inserts.length ? insertAt(text, inserts) : text;
+}
+
+/**
+ * GH-340: первая скобка, у которой нет пары: лишняя } или незакрытая {.
+ * Чаще всего это строка многострочной команды, закомментированная через %:
+ * комментарий уносит скобку с собой
+ */
+function unbalancedBrace(sources: LatexSource[]) {
+    for (const source of sources) {
+        const open: number[] = [];
+        const code = source.text;
+        for (let at = 0; at < code.length; at++) {
+            if (code[at] === '\\') {
+                at++;
+                continue;
+            }
+            if (code[at] === '{') {
+                open.push(at);
+            } else if (code[at] === '}') {
+                if (open.length === 0) {
+                    return placeOf(source, at);
+                }
+                open.pop();
+            }
+        }
+        if (open.length > 0) {
+            return placeOf(source, open[open.length - 1]);
+        }
+    }
+    return null;
+}
+
+/** GH-340: окружения, которые описывает пакет. Без пакета TeX пишет «Environment X undefined» */
+const ENVIRONMENT_PACKAGES: Record<string, string> = {
+    subfigure: 'subcaption',
+    subtable: 'subcaption',
+    wrapfigure: 'wrapfig',
+    wraptable: 'wrapfig',
+    tabularx: 'tabularx',
+    longtable: 'longtable',
+    multicols: 'multicol',
+    lstlisting: 'listings',
+    align: 'amsmath',
+    'align*': 'amsmath',
+    gather: 'amsmath',
+    'gather*': 'amsmath',
+    multline: 'amsmath',
+    'multline*': 'amsmath',
+    flalign: 'amsmath',
+    'flalign*': 'amsmath',
+    alignat: 'amsmath',
+    'alignat*': 'amsmath',
+    axis: 'pgfplots',
+};
+
+/** Параметр H у плавающих картинок и таблиц описывает пакет float */
+const FLOAT_H = /\\begin\s*\{(figure|table)\*?\}\s*\[[^\]]*H[^\]]*\]/;
+
+/** GH-349: в label= после \ русская буква, а не команда: \а) вместо \asbuk*) */
+const CYRILLIC_LABEL = /label\s*=\s*\{?\s*\\([А-Яа-яЁё])(?![А-Яа-яЁёA-Za-z])/g;
+
+/** Исправление: \а в label= становится \asbuk*, \А становится \Asbuk* */
+export function replaceCyrillicLabels(text: string): string {
+    const code = latexCode(text);
+    const inserts = Array.from(code.matchAll(CYRILLIC_LABEL), (match) => {
+        const letter = match[1];
+        const end = match.index + match[0].length;
+        return {
+            at: end - letter.length - 1,
+            end,
+            text: letter === letter.toUpperCase() ? '\\Asbuk*' : '\\asbuk*',
+        };
+    });
+    return [...inserts]
+        .sort((a, b) => b.at - a.at)
+        .reduce(
+            (result, insert) =>
+                `${result.slice(0, insert.at)}${insert.text}${result.slice(insert.end)}`,
+            text
+        );
+}
+
+/** Есть ли уже в коде \AddEnumerateCounter для \asbuk */
+export const asbukCounterDefined = (segments: Segment[]): boolean =>
+    latexSources(segments).some((source) => ASBUK_DEFINED.test(source.text));
 
 /** Окружения, на которые чаще всего опечатываются */
 const KNOWN_ENVIRONMENTS = (
@@ -1590,6 +2037,8 @@ export function describeLatexHint(
         .replace('{chars}', (hint.chars ?? []).join(' '))
         .replace('{file}', hint.file ?? '')
         .replace('{suggestion}', hint.suggestion ?? '')
+        .split('{package}')
+        .join(hint.package ?? '')
         .replace(
             '{commands}',
             (hint.commands ?? []).map((command) => `\\${command}`).join(', ')

@@ -4,7 +4,9 @@ import {
     Segment,
 } from '../../../model/domain.ts';
 import {
+    addArraybackslash,
     asbukCounterLines,
+    closeUnclosedEnvironment,
     detectLatexHints,
     escapeBracketsAfterBreak,
     fontLines,
@@ -17,11 +19,13 @@ import {
     pdflatexDocumentWithPolyglossia,
     removePolyglossia,
     renameEnvironment,
+    replaceCyrillicLabels,
     replaceFontCommands,
     replaceListingCharacters,
     replaceNonBreakingSpaces,
     replaceUnicodeCharacters,
     separatePrimesFromSuperscript,
+    similarProjectFile,
     wrapCyrillicIndexes,
 } from '../../../viewModel/utils/latexHints.ts';
 
@@ -255,6 +259,7 @@ describe('6. an environment left open', () => {
         );
         expect(found).toContainEqual({
             kind: 'unclosed_environment',
+            fix: 'close_environment',
             environment: 'tikzpicture',
             segment: 1,
             line: 4,
@@ -275,6 +280,7 @@ describe('6. an environment left open', () => {
         expect(found).toEqual([
             {
                 kind: 'unclosed_environment',
+                fix: 'close_environment',
                 environment: 'itemize',
                 segment: 1,
                 line: 1,
@@ -952,12 +958,16 @@ describe('GH-328 edge cases', () => {
         const found = hints(latex('\\begin{align}\nx\n\\end{align}'), [
             'LaTeX Error: Environment align undefined.',
         ]);
+        // GH-340: пакет окружения известен, поэтому он и назван
         expect(found).toContainEqual({
-            kind: 'unknown_environment',
+            kind: 'package_missing',
+            fix: 'add_package',
+            package: 'amsmath',
             environment: 'align',
             segment: 1,
             line: 1,
         });
+        expect(kinds(found)).not.toContain('unknown_environment');
     });
 
     test('listing characters right at the start and the end of the body are found and fixed', () => {
@@ -1000,5 +1010,326 @@ describe('GH-328 edge cases', () => {
         expect(
             hints(latex(matlab), ['LaTeX Error: Invalid UTF-8 byte "A0.'])
         ).toContainEqual(expect.objectContaining({ chars: ['А–я'] }));
+    });
+});
+
+describe('GH-340: файл не найден', () => {
+    const DOC =
+        '\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n\\includegraphics{fig.png}\n\\end{document}';
+
+    test('рядом тот же файл с другим расширением: кнопка замены', () => {
+        const found = detectLatexHints({
+            segments: latex(DOC),
+            errors: [
+                error(
+                    "Package pdftex.def Error: File `fig.png' not found: using draft setting."
+                ),
+            ],
+            files: ['fig.jpg', 'other.png'],
+        });
+        expect(found).toContainEqual({
+            kind: 'file_not_found',
+            fix: 'replace_file_name',
+            file: 'fig.png',
+            suggestion: 'fig.jpg',
+            segment: 1,
+            line: 4,
+        });
+    });
+
+    test('похожего файла нет или их два: открыть файлы', () => {
+        for (const files of [[], ['fig.jpg', 'fig.pdf']]) {
+            const found = detectLatexHints({
+                segments: latex(DOC),
+                errors: [error("LaTeX Error: File `fig.png' not found.")],
+                files,
+            });
+            expect(found).toContainEqual(
+                expect.objectContaining({
+                    kind: 'file_not_found',
+                    fix: 'open_files',
+                })
+            );
+        }
+    });
+
+    test('другой регистр и папка', () => {
+        expect(similarProjectFile('Fig.PNG', ['fig.png'])).toBe('fig.png');
+        expect(similarProjectFile('img/fig.png', ['img/fig.jpg'])).toBe(
+            'img/fig.jpg'
+        );
+        expect(similarProjectFile('img/fig.png', ['fig.png'])).toBeUndefined();
+        expect(similarProjectFile('fig.png', ['fig.png'])).toBeUndefined();
+    });
+
+    test('XeLaTeX пишет о картинке своей фразой', () => {
+        const found = hints(
+            latex(
+                '\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n\\includegraphics[width=3cm]{logo.png}\n\\end{document}'
+            ),
+            [
+                "Unable to load picture or PDF file 'logo.png'.",
+                'Package graphics Error: Division by 0.',
+            ],
+            'xelatex'
+        );
+        expect(found).toContainEqual(
+            expect.objectContaining({
+                kind: 'file_not_found',
+                file: 'logo.png',
+                line: 4,
+            })
+        );
+    });
+});
+
+describe('GH-340: неизвестное окружение', () => {
+    const DOC =
+        '\\documentclass{article}\n\\begin{document}\n\\begin{numerize}\n\\item one\n\\end{document}';
+
+    test('numerize: предложение enumerate без совета дописать \\end', () => {
+        const found = hints(latex(DOC), [
+            'LaTeX Error: Environment numerize undefined.',
+            'LaTeX Error: \\begin{numerize} on input line 3 ended by \\end{document}.',
+        ]);
+        expect(found).toContainEqual(
+            expect.objectContaining({
+                kind: 'unknown_environment',
+                suggestion: 'enumerate',
+            })
+        );
+        expect(kinds(found)).not.toContain('unclosed_environment');
+    });
+
+    test('subfigure и [H] без пакетов называют пакет', () => {
+        const preamble = '\\documentclass{article}\n\\begin{document}\n';
+        expect(
+            hints(
+                latex(
+                    `${preamble}\\begin{figure}\n\\begin{subfigure}{0.5\\linewidth}\nx\n\\end{subfigure}\n\\end{figure}\n\\end{document}`
+                ),
+                ['LaTeX Error: Environment subfigure undefined.']
+            )
+        ).toContainEqual(
+            expect.objectContaining({
+                kind: 'package_missing',
+                fix: 'add_package',
+                package: 'subcaption',
+                line: 4,
+            })
+        );
+        expect(
+            hints(
+                latex(
+                    `${preamble}\\begin{figure}[H]\nx\n\\end{figure}\n\\end{document}`
+                ),
+                ["LaTeX Error: Unknown float option `H'."]
+            )
+        ).toContainEqual(
+            expect.objectContaining({
+                kind: 'package_missing',
+                package: 'float',
+                line: 3,
+            })
+        );
+        // пакет уже подключён: дело не в нём
+        expect(
+            kinds(
+                hints(
+                    latex(
+                        `\\documentclass{article}\n\\usepackage{float}\n\\begin{document}\n\\begin{figure}[H]\nx\n\\end{figure}\n\\end{document}`
+                    ),
+                    ["LaTeX Error: Unknown float option `H'."]
+                )
+            )
+        ).not.toContain('package_missing');
+    });
+});
+
+describe('GH-340: Misplaced \\noalign', () => {
+    test('линия вне таблицы', () => {
+        const found = hints(
+            latex(
+                '\\documentclass{article}\n\\usepackage{booktabs}\n\\begin{document}\nText\n\\specialrule{2.5pt}{4pt}{6pt}\n\\begin{tabular}{c}\n\\hline\na\n\\end{tabular}\n\\end{document}'
+            ),
+            ['Misplaced \\noalign.']
+        );
+        expect(found).toContainEqual({
+            kind: 'rule_outside_table',
+            segment: 1,
+            line: 5,
+        });
+        expect(kinds(found)).not.toContain('centering_in_table');
+    });
+
+    test('\\centering в колонке p{} без \\arraybackslash', () => {
+        const table =
+            '\\begin{tabular}{|p{3cm}|p{3cm}|}\n\\hline\n\\centering A & \\centering B \\\\\n\\hline\n\\end{tabular}';
+        const found = hints(
+            latex(
+                `\\documentclass{article}\n\\usepackage{array}\n\\begin{document}\n${table}\n\\end{document}`
+            ),
+            [
+                'Misplaced \\noalign.',
+                'Extra alignment tab has been changed to \\cr.',
+            ]
+        );
+        expect(found).toContainEqual({
+            kind: 'centering_in_table',
+            fix: 'add_arraybackslash',
+            segment: 1,
+            line: 6,
+        });
+        // линии внутри таблицы на своём месте
+        expect(kinds(found)).not.toContain('rule_outside_table');
+        expect(addArraybackslash(table)).toBe(
+            '\\begin{tabular}{|p{3cm}|p{3cm}|}\n\\hline\n\\centering\\arraybackslash A & \\centering\\arraybackslash B \\\\\n\\hline\n\\end{tabular}'
+        );
+        // уже исправленное не трогаем, и вне таблицы тоже
+        expect(
+            addArraybackslash(
+                '\\centering\n\\begin{tabular}{>{\\centering\\arraybackslash}p{1cm}}\na\n\\end{tabular}'
+            )
+        ).toBe(
+            '\\centering\n\\begin{tabular}{>{\\centering\\arraybackslash}p{1cm}}\na\n\\end{tabular}'
+        );
+    });
+});
+
+describe('GH-340: скобки не сходятся', () => {
+    test('лишняя } и незакрытая { после комментария', () => {
+        expect(
+            hints(latex('Text\n\\textbf{a}}\nmore'), ["Too many }'s."])
+        ).toContainEqual({ kind: 'unbalanced_braces', segment: 1, line: 2 });
+        expect(
+            hints(latex('\\textbf{bold\n% end}\n\n\\section{X}'), [
+                'Paragraph ended before \\textbf was complete.',
+            ])
+        ).toContainEqual({ kind: 'unbalanced_braces', segment: 1, line: 1 });
+    });
+});
+
+describe('GH-340: кнопка «Дописать \\end»', () => {
+    test('перед \\end{document} своего сегмента', () => {
+        const segments = latex(
+            '\\documentclass{article}\n\\begin{document}\n\\begin{itemize}\n\\item one\n\\end{document}'
+        );
+        expect(closeUnclosedEnvironment(segments)).toEqual({
+            index: 0,
+            text: '\\documentclass{article}\n\\begin{document}\n\\begin{itemize}\n\\item one\n\\end{itemize}\n\\end{document}',
+        });
+    });
+
+    test('вложенное: перед \\end внешнего, в его сегменте', () => {
+        const segments = latex(
+            '\\begin{figure}\n  \\begin{center}\n  x',
+            'text\n  \\end{figure}'
+        );
+        expect(closeUnclosedEnvironment(segments)).toEqual({
+            index: 1,
+            text: 'text\n\\end{center}\n  \\end{figure}',
+        });
+    });
+
+    test('без \\end{document}: в конец сегмента', () => {
+        const segments = latex('\\begin{itemize}\n\\item one', 'Text');
+        expect(closeUnclosedEnvironment(segments)).toEqual({
+            index: 0,
+            text: '\\begin{itemize}\n\\item one\n\\end{itemize}',
+        });
+        expect(closeUnclosedEnvironment(latex('\\begin{a}\\end{a}'))).toBe(
+            null
+        );
+    });
+});
+
+describe('GH-342: оборванный код', () => {
+    test('tikz без конца: подсказка про неполную вставку вместо tikz и \\end', () => {
+        const found = hints(
+            latex(
+                '\\begin{tikzpicture}[thick]\n  \\draw (0,0) -- (1,1);\n  \\draw[red, very thick]'
+            ),
+            [
+                'Undefined control sequence.',
+                'LaTeX Error: \\begin{tikzpicture} on input line 3 ended by \\end{document}.',
+            ]
+        );
+        expect(found).toContainEqual({
+            kind: 'truncated_code',
+            environment: 'tikzpicture',
+            segment: 1,
+            line: 3,
+        });
+        expect(kinds(found)).not.toContain('tikz_package_missing');
+        expect(kinds(found)).not.toContain('unclosed_environment');
+    });
+
+    test.each([
+        '\\begin{figure}\n\\includegraphics[width=',
+        '\\begin{tabular}{cc}\na & b \\\\\n\\textbf{c',
+        '\\begin{tikzpicture}\n\\draw (0,0) -- (1,1)',
+    ])('%s', (text) => {
+        expect(
+            kinds(hints(latex(text), ['Undefined control sequence.']))
+        ).toContain('truncated_code');
+    });
+
+    test('просто забытый \\end остаётся незакрытым окружением', () => {
+        const found = hints(latex('\\begin{itemize}\n\\item one'), [
+            'LaTeX Error: \\begin{itemize} on input line 1 ended by \\end{document}.',
+        ]);
+        expect(kinds(found)).toEqual(['unclosed_environment']);
+        // интервал в тексте не делает код оборванным
+        expect(
+            kinds(
+                hints(latex('\\begin{itemize}\n\\item x in [0, 1)'), [
+                    'LaTeX Error: \\begin{itemize} on input line 1 ended by \\end{document}.',
+                ])
+            )
+        ).toEqual(['unclosed_environment']);
+    });
+});
+
+describe('GH-349: русская буква в label=', () => {
+    const DOC =
+        '\\documentclass{article}\n\\usepackage[utf8]{inputenc}\n\\usepackage[russian]{babel}\n\\usepackage{enumitem}\n\\begin{document}\n\\begin{enumerate}[label=\\а)]\n\\item x = 1\n\\end{enumerate}\n\\end{document}';
+
+    test('лог с Invalid UTF-8 byte даёт подсказку про \\asbuk*', () => {
+        const found = hints(latex(DOC), [
+            'LaTeX Error: Invalid UTF-8 byte "D0.',
+            'Undefined control sequence.',
+        ]);
+        expect(found).toContainEqual({
+            kind: 'cyrillic_label',
+            fix: 'use_asbuk',
+            command: '\\а',
+            segment: 1,
+            line: 6,
+        });
+    });
+
+    test('исправление: \\asbuk* в label= и счётчик в преамбулу', () => {
+        expect(replaceCyrillicLabels('[label=\\а)] [label = {\\А.}]')).toBe(
+            '[label=\\asbuk*)] [label = {\\Asbuk*.}]'
+        );
+        // \аб это не одна буква: такую команду мог определить сам человек
+        expect(replaceCyrillicLabels('[label=\\аб)]')).toBe('[label=\\аб)]');
+        const fixed = latex(replaceCyrillicLabels(DOC));
+        expect(asbukCounterLines(fixed)).toContain(
+            '\\AddEnumerateCounter{\\asbuk}{\\@asbuk}{б}'
+        );
+    });
+
+    test('без своей преамбулы подсказка без кнопки', () => {
+        const found = hints(
+            latex('\\begin{enumerate}[label=\\а)]\n\\item x\n\\end{enumerate}'),
+            ['Undefined control sequence.']
+        );
+        expect(found).toContainEqual({
+            kind: 'cyrillic_label',
+            command: '\\а',
+            segment: 1,
+            line: 1,
+        });
     });
 });

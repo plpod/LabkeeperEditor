@@ -34,7 +34,8 @@ const error = (latexErrorMessage: string, line = 0) => ({
 async function openProject(
     page: Page,
     program: Program,
-    firstErrors: ReturnType<typeof error>[]
+    firstErrors: ReturnType<typeof error>[],
+    files: string[] = []
 ) {
     const builds: unknown[] = [];
     const routeSetup = new RouteSetup(page);
@@ -44,7 +45,9 @@ async function openProject(
     await routeSetup.setupGetProjectRequest(200, 'default', program);
     await routeSetup.setupGetAllProjectsRequest();
     await routeSetup.setupSaveProgramRequest();
-    await routeSetup.setupListFilesRequest(200, 'emptyFiles');
+    await routeSetup.setupListFilesCustom(
+        files.map((fileName) => ({ fileName, url: `/files/${fileName}` }))
+    );
     await routeSetup.setupAgentHistoryRequest([]);
     await routeSetup.setupAgentSocket([]);
     await page.route(`**/public/project/${uuid}/compile/pdf**`, (route) => {
@@ -330,4 +333,57 @@ test('polyglossia в преамбуле для pdfLaTeX: вместо XeLaTeX к
     const lines = await segmentLines(page, 0);
     expect(lines).toContain('\\usepackage[english,russian]{babel}');
     expect(lines.join('\n')).not.toContain('polyglossia');
+});
+
+// GH-340: картинка с другим расширением уже в проекте, кнопка меняет имя в коде
+test('ненайденный файл: кнопка заменяет имя на файл проекта с другим расширением', async ({
+    page,
+}) => {
+    const { builds } = await openProject(
+        page,
+        latexProgram(
+            '\\documentclass{article}\n\\usepackage{graphicx}\n\\begin{document}\n\\includegraphics{fig.png}\n\\end{document}'
+        ),
+        [
+            error(
+                "Package pdftex.def Error: File `fig.png' not found: using draft setting.",
+                4
+            ),
+        ],
+        ['fig.jpg']
+    );
+
+    await expect(hint(page, 'file_not_found')).toContainText('fig.png');
+    await hint(page, 'file_not_found')
+        .getByRole('button', { name: 'Replace with fig.jpg' })
+        .click();
+
+    await expect.poll(() => builds.length).toBe(2);
+    expect(await segmentLines(page, 0)).toContain('\\includegraphics{fig.jpg}');
+});
+
+// GH-340: у незакрытого окружения кнопка дописывает \end
+test('незакрытое окружение: кнопка дописывает \\end перед \\end{document}', async ({
+    page,
+}) => {
+    const { builds } = await openProject(
+        page,
+        latexProgram(
+            '\\documentclass{article}\n\\begin{document}\n\\begin{itemize}\n\\item one\n\\end{document}'
+        ),
+        [
+            error(
+                'LaTeX Error: \\begin{itemize} on input line 3 ended by \\end{document}.',
+                5
+            ),
+        ]
+    );
+
+    await hint(page, 'unclosed_environment')
+        .getByRole('button', { name: 'Add \\end{itemize}' })
+        .click();
+
+    await expect.poll(() => builds.length).toBe(2);
+    const lines = await segmentLines(page, 0);
+    expect(lines.slice(-2)).toEqual(['\\end{itemize}', '\\end{document}']);
 });

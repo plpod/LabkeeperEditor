@@ -48,9 +48,13 @@ import {
     segmentFileKind,
     type SegmentFileKind,
 } from '../utils/segmentFileInsertion.ts';
+import { replaceFileReferences } from '../utils/fileReferences.ts';
 import {
+    addArraybackslash,
+    asbukCounterDefined,
     asbukCounterLines,
     BABEL_LINE,
+    closeUnclosedEnvironment,
     needsBabel,
     removePolyglossia,
     escapeBracketsAfterBreak,
@@ -67,6 +71,7 @@ import {
     renewCommands,
     replaceFontCommands,
     replaceListingCharacters,
+    replaceCyrillicLabels,
     replaceNonBreakingSpaces,
     replaceUnicodeCharacters,
     separatePrimesFromSuperscript,
@@ -730,6 +735,8 @@ export class ProgramEditorService {
             | 'environment'
             | 'suggestion'
             | 'fonts'
+            | 'file'
+            | 'package'
         >,
         header: string
     ): Promise<boolean> => {
@@ -834,11 +841,52 @@ export class ProgramEditorService {
             }
             return changed;
         }
-        if (fix === 'add_tikz' || fix === 'add_asbuk_counter') {
+        // GH-340: \end встаёт перед \end внешнего окружения или \end{document}
+        if (fix === 'close_environment') {
+            const closed = closeUnclosedEnvironment(segments);
+            if (!closed) {
+                return false;
+            }
+            await this.onSegmentTextEdited(closed.index, closed.text);
+            return true;
+        }
+        // GH-349: \а в label= становится \asbuk*, а счётчик встаёт в преамбулу
+        if (fix === 'use_asbuk') {
+            let changed = await this.rewriteSegments(
+                segments,
+                replaceCyrillicLabels,
+                ['latex']
+            );
+            const current = this.programService.getCurrentProgram().segments;
+            const inPreamble = asbukCounterDefined(current)
+                ? null
+                : insertBeforeBeginDocument(
+                      current,
+                      asbukCounterLines(current)
+                  );
+            if (inPreamble) {
+                await this.onSegmentTextEdited(
+                    inPreamble.index,
+                    inPreamble.text
+                );
+                changed = true;
+            }
+            return changed;
+        }
+        if (
+            fix === 'add_tikz' ||
+            fix === 'add_asbuk_counter' ||
+            fix === 'add_package'
+        ) {
+            if (fix === 'add_package' && !hint.package) {
+                return false;
+            }
             const lines =
                 fix === 'add_tikz'
                     ? TIKZ_PACKAGE_LINE
-                    : asbukCounterLines(segments);
+                    : fix === 'add_package'
+                      ? `\\usepackage{${hint.package}}`
+                      : asbukCounterLines(segments);
             const inPreamble = insertBeforeBeginDocument(segments, lines);
             if (inPreamble) {
                 await this.onSegmentTextEdited(
@@ -893,6 +941,16 @@ export class ProgramEditorService {
                 hint.environment && hint.suggestion
                     ? renameEnvironment(text, hint.environment, hint.suggestion)
                     : text,
+            // GH-340
+            add_arraybackslash: addArraybackslash,
+            replace_file_name: (text) =>
+                hint.file && hint.suggestion
+                    ? replaceFileReferences(text, {
+                          from: hint.file,
+                          to: hint.suggestion,
+                          kind: 'file',
+                      })
+                    : text,
         };
         const rewrite = rewrites[fix];
         if (!rewrite) {
@@ -902,7 +960,9 @@ export class ProgramEditorService {
         return this.rewriteSegments(
             segments,
             rewrite,
-            fix === 'replace_unicode' ? ['latex', 'md'] : ['latex']
+            fix === 'replace_unicode' || fix === 'replace_file_name'
+                ? ['latex', 'md']
+                : ['latex']
         );
     };
 
