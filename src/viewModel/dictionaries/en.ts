@@ -48,6 +48,11 @@ export const en: Translations = {
             'This is not draw.io diagram XML: mxfile or mxGraphModel is expected',
     },
 
+    segment_type_notice: {
+        text: 'This looks like LaTeX code, but the segment is “{type}”: in the document it turns into meaningless text. Make it a LaTeX segment?',
+        convert: 'Make it LaTeX',
+        dismiss: 'Keep',
+    },
     segment_error: {
         message: 'This segment could not be shown. Its text is safe',
         retry: 'Show again',

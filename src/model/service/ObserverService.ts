@@ -17,6 +17,9 @@ export const Events = {
     // GH-316: подсказка к частой ошибке LaTeX появилась в панели ошибок и её кнопка сработала
     EVENT_LATEX_HINT_SHOWN: 'latex_hint_shown',
     EVENT_LATEX_HINT_FIX: 'latex_hint_fix',
+    // GH-342: в формулу или Markdown вставили код LaTeX, предложили сменить тип сегмента
+    EVENT_SEGMENT_TYPE_SUGGESTED: 'segment_type_suggested',
+    EVENT_SEGMENT_TYPE_CHANGED: 'segment_type_changed',
     EVENT_QR_V1: 'qr_v1',
     EVENT_PAYMENT_REQUIRED: 'payment_required',
     EVENT_PAYMENT_STARTED: 'payment_started',
@@ -189,6 +192,8 @@ export const OPENPANEL_EVENT_NAMES: Record<string, string> = {
     [Events.EVENT_SAVE_PDF_WARNING]: 'Save PDF warning',
     [Events.EVENT_LATEX_HINT_SHOWN]: 'LaTeX hint shown',
     [Events.EVENT_LATEX_HINT_FIX]: 'LaTeX hint fix applied',
+    [Events.EVENT_SEGMENT_TYPE_SUGGESTED]: 'Segment type suggested',
+    [Events.EVENT_SEGMENT_TYPE_CHANGED]: 'Segment type changed',
     [Events.EVENT_QR_V1]: 'QR v1',
     [Events.EVENT_PAYMENT_REQUIRED]: 'Payment required',
     [Events.EVENT_PAYMENT_STARTED]: 'Payment started',

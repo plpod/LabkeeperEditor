@@ -406,6 +406,28 @@ export class Controller {
         }
     );
 
+    // GH-342: сегмент с кодом LaTeX становится LaTeX-сегментом
+    onSegmentTypeChangeRequest = createAsyncThunk(
+        'onSegmentTypeChangeRequest',
+        async ({
+            segmentIndex,
+            type,
+            source,
+        }: {
+            segmentIndex: number;
+            type: SegmentType;
+            source: string;
+        }) => {
+            await this.wrapper('onSegmentTypeChangeRequest', () =>
+                this.programEditorService.onSegmentTypeChanged(
+                    segmentIndex,
+                    type,
+                    source
+                )
+            );
+        }
+    );
+
     segmentEditorChangeSegmentVisibilityRequest = createAsyncThunk(
         'segmentEditorChangeSegmentVisibilityRequest',
         async ({

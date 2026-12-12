@@ -664,6 +664,38 @@ export class ProgramEditorService {
         void this.loaderService.segmentEditorSaveProgram();
     };
 
+    /**
+     * GH-342: человек согласился сделать сегмент с кодом LaTeX LaTeX-сегментом.
+     * Правку можно отменить, как любую другую
+     */
+    onSegmentTypeChanged = async (
+        segmentIndex: number,
+        type: SegmentType,
+        source: string
+    ) => {
+        if (
+            this.repository.projectViewModelRepository.projectIsReadonly() ||
+            this.editingLock.rejectEdit()
+        ) {
+            return;
+        }
+        const from =
+            this.programService.getCurrentProgram().segments[segmentIndex]
+                ?.type;
+        if (!this.programService.changeSegmentType(segmentIndex, type)) {
+            return;
+        }
+        this.track(Events.EVENT_SEGMENT_TYPE_CHANGED, {
+            from,
+            to: type,
+            source,
+            segment_index: segmentIndex,
+        });
+        this.repository.ideViewModelRepository.markProgramChanged();
+        this.ideService.onProgramUpdated();
+        await this.loaderService.segmentEditorSaveProgram();
+    };
+
     deleteSegment = async (segmentIndex: number) => {
         if (this.editingLock.rejectEdit()) {
             return;

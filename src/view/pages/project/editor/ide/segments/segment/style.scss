@@ -347,3 +347,54 @@ $segment-editor-min-height: 80px;
         }
     }
 }
+
+// GH-342: над сегментом формулы или Markdown, куда вставили код LaTeX
+.segment-type-notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin: 4px 8px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    background: $gray-60;
+    font-size: 13px;
+    line-height: 18px;
+    color: $gray-10;
+
+    &__text {
+        flex: 1 1 240px;
+        overflow-wrap: anywhere;
+    }
+
+    &__actions {
+        display: flex;
+        gap: 8px;
+    }
+
+    &__convert,
+    &__dismiss {
+        padding: 0 12px;
+        height: 24px;
+        border: none;
+        border-radius: 12px;
+        font-size: 12px;
+        line-height: 24px;
+        cursor: pointer;
+    }
+
+    &__convert {
+        background: $blue-10;
+        color: $white;
+
+        &:disabled {
+            opacity: 0.5;
+            cursor: default;
+        }
+    }
+
+    &__dismiss {
+        background: transparent;
+        color: $blue-10;
+    }
+}

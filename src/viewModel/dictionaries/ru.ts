@@ -51,6 +51,11 @@ export const ru: Translations = {
             'Это не XML схемы draw.io: нужен mxfile или mxGraphModel',
     },
 
+    segment_type_notice: {
+        text: 'Похоже на код LaTeX, а сегмент «{type}»: в документе он превратится в бессмысленный текст. Сделать сегмент LaTeX-сегментом?',
+        convert: 'Сделать LaTeX',
+        dismiss: 'Оставить',
+    },
     segment_error: {
         message: 'Сегмент не удалось показать. Текст не потерян',
         retry: 'Показать снова',

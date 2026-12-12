@@ -68,6 +68,13 @@ export interface Translations {
         bad_drawio_xml: string;
     };
 
+    /** GH-342: в формулу или Markdown вставили код LaTeX */
+    segment_type_notice: {
+        text: string;
+        convert: string;
+        dismiss: string;
+    };
+
     segment_error: {
         message: string;
         retry: string;

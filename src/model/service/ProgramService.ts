@@ -100,6 +100,16 @@ export class ProgramService {
         );
     };
 
+    /** GH-342: тип сегмента меняется одной правкой, её можно отменить */
+    changeSegmentType = (segmentIndex: number, type: SegmentType) => {
+        const segment = this.programRepository.program.segments[segmentIndex];
+        if (!segment || segment.type === type) {
+            return false;
+        }
+        this.applyChange(new SegmentTypeChangeAction(segmentIndex, type));
+        return true;
+    };
+
     replaceWithNewProgram = (newProgram: Program) => {
         this.applyChange(new ReplaceProgramAction(newProgram));
     };
@@ -421,6 +431,27 @@ class GapAction implements ProgramChangeAction {
     apply = () => {};
 
     revert = () => {};
+}
+
+class SegmentTypeChangeAction implements ProgramChangeAction {
+    private previous?: SegmentType;
+
+    constructor(
+        private segmentIndex: number,
+        private type: SegmentType
+    ) {}
+
+    apply = (program: Program) => {
+        const segment = program.segments[this.segmentIndex];
+        this.previous = segment.type;
+        segment.type = this.type;
+    };
+
+    revert = (program: Program) => {
+        if (this.previous) {
+            program.segments[this.segmentIndex].type = this.previous;
+        }
+    };
 }
 
 class VisibilityChangeAction implements ProgramChangeAction {

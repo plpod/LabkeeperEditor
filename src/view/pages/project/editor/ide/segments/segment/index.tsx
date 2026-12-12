@@ -33,6 +33,8 @@ import {
 import { segmentEditorSelectionGutterFix } from './segmentEditorSelectionGutterFix';
 import { segmentEditorScaleLayoutSync } from './segmentEditorScaleLayoutSync';
 import { LATEX_PASTE_FILTER } from './latexPasteFilter';
+import { looksLikeLatexCode } from '../../../../../../../viewModel/utils/latexPaste.ts';
+import { Events } from '../../../../../../../model/service/ObserverService.ts';
 
 import './style.scss';
 
@@ -845,6 +847,39 @@ export const SegmentEditor = memo(
             [segment?.type]
         );
 
+        // GH-342: код LaTeX, вставленный в формулу или Markdown, превращается в
+        // бессмысленный текст. Над сегментом предлагаем сделать его LaTeX-сегментом
+        const isLatexProject = useSelector(
+            (state: StorageState) => state.project.mode === 'latex'
+        );
+        const [latexPasteNotice, setLatexPasteNotice] = useState(false);
+        const segmentType = segment?.type;
+        const wrongTypePasteWatcher = useMemo(
+            () =>
+                isLatexProject &&
+                (segmentType === 'asciimath' || segmentType === 'md')
+                    ? EditorView.clipboardInputFilter.of((text) => {
+                          if (looksLikeLatexCode(text, segmentType)) {
+                              setLatexPasteNotice(true);
+                              controller.trackUiEvent(
+                                  Events.EVENT_SEGMENT_TYPE_SUGGESTED,
+                                  {
+                                      segment_type: segmentType,
+                                      suggested_type: 'latex',
+                                  }
+                              );
+                          }
+                          return text;
+                      })
+                    : null,
+            [isLatexProject, segmentType]
+        );
+        useEffect(() => {
+            if (segmentType === 'latex') {
+                setLatexPasteNotice(false);
+            }
+        }, [segmentType]);
+
         const contentAttrsExtension = useMemo(
             () =>
                 segment?.type === 'md' ||
@@ -895,6 +930,7 @@ export const SegmentEditor = memo(
                 computationalSpellLint,
                 segmentSelectionGutterFix,
                 latexPasteFilter,
+                wrongTypePasteWatcher,
                 // Держим contentAttributes последним, чтобы не дать языковым
                 // extension'ам (например TeX) переопределить spellcheck.
                 contentAttrsExtension,
@@ -913,6 +949,7 @@ export const SegmentEditor = memo(
             computationalSpellLint,
             segmentSelectionGutterFix,
             latexPasteFilter,
+            wrongTypePasteWatcher,
             contentAttrsExtension,
         ]);
 
@@ -956,6 +993,46 @@ export const SegmentEditor = memo(
                         aria-label={dictionary.hunks.new}
                     >
                         <PlusIcon />
+                    </div>
+                ) : null}
+                {latexPasteNotice &&
+                !projectIsReadonly &&
+                (segmentType === 'asciimath' || segmentType === 'md') ? (
+                    <div className="segment-type-notice" role="status">
+                        <span className="segment-type-notice__text">
+                            {dictionary.segment_type_notice.text.replace(
+                                '{type}',
+                                segmentType === 'asciimath'
+                                    ? dictionary.segment_divider.asciimath
+                                    : dictionary.segment_divider.markdown
+                            )}
+                        </span>
+                        <span className="segment-type-notice__actions">
+                            <button
+                                type="button"
+                                className="segment-type-notice__convert"
+                                disabled={isAgentRunning}
+                                onClick={() => {
+                                    setLatexPasteNotice(false);
+                                    dispatch(
+                                        controller.onSegmentTypeChangeRequest({
+                                            segmentIndex: props.index,
+                                            type: 'latex',
+                                            source: 'latex_paste',
+                                        })
+                                    );
+                                }}
+                            >
+                                {dictionary.segment_type_notice.convert}
+                            </button>
+                            <button
+                                type="button"
+                                className="segment-type-notice__dismiss"
+                                onClick={() => setLatexPasteNotice(false)}
+                            >
+                                {dictionary.segment_type_notice.dismiss}
+                            </button>
+                        </span>
                     </div>
                 ) : null}
                 <div

@@ -50,6 +50,11 @@ export const zh: Translations = {
             '\u8FD9\u4E0D\u662F draw.io \u56FE\u8868 XML\uFF1A\u5E94\u5305\u542B mxfile \u6216 mxGraphModel',
     },
 
+    segment_type_notice: {
+        text: '\u8FD9\u770B\u8D77\u6765\u662F LaTeX \u4EE3\u7801\uFF0C\u4F46\u7247\u6BB5\u7C7B\u578B\u662F\u201C{type}\u201D\uFF1A\u5728\u6587\u6863\u4E2D\u5B83\u4F1A\u53D8\u6210\u65E0\u610F\u4E49\u7684\u6587\u5B57\u3002\u8981\u628A\u5B83\u6539\u6210 LaTeX \u7247\u6BB5\u5417\uFF1F',
+        convert: '\u6539\u6210 LaTeX',
+        dismiss: '\u4FDD\u7559',
+    },
     segment_error: {
         message:
             '\u65E0\u6CD5\u663E\u793A\u6B64\u7247\u6BB5\uFF0C\u5176\u6587\u672C\u5185\u5BB9\u672A\u53D7\u5F71\u54CD',
