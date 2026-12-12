@@ -1,8 +1,13 @@
 import { dictionary } from '../../../viewModel/dictionaries/index.ts';
 import { Events } from '../../../model/service/ObserverService.ts';
 import { mockContext } from '../common.ts';
+import { toast } from 'react-toastify';
 
 jest.mock('react-toastify', () => ({ toast: jest.fn() }));
+
+beforeEach(() => {
+    jest.mocked(toast).mockClear();
+});
 
 const ru = dictionary.ru;
 
@@ -149,14 +154,60 @@ test('двоичный файл неизвестного формата откл
 
     expect(
         await fileService.checkFile(
-            fileOf('archive.zip', 'application/zip', undefined, BINARY),
+            fileOf('setup.exe', 'application/octet-stream', undefined, BINARY),
             ru
         )
     ).toBe(false);
     expect(onEvent).toHaveBeenCalledWith(
         Events.EVENT_FILE_UPLOAD_REJECTED,
-        expect.objectContaining({ reason: 'format', extension: 'zip' })
+        expect.objectContaining({ reason: 'format', extension: 'exe' })
     );
+    expect(toast).toHaveBeenCalledWith(ru.filemanager.errors.notSupported, {
+        type: 'error',
+    });
+});
+
+// GH-341: про архив говорим, что проект из него создаётся отдельно, а не «формат не поддерживается»
+test.each([
+    ['report.zip', 'application/zip'],
+    ['REPORT.ZIP', ''],
+    // Windows отдаёт свой тип, а у файла без расширения есть только тип
+    ['report', 'application/x-zip-compressed'],
+])('архив %s отклоняется со своим сообщением', async (name, type) => {
+    const { fileService, onEvent } = setup();
+
+    expect(
+        await fileService.checkFile(fileOf(name, type, undefined, BINARY), ru)
+    ).toBe(false);
+    expect(toast).toHaveBeenCalledWith(ru.filemanager.errors.zipArchive, {
+        type: 'info',
+    });
+    expect(toast).not.toHaveBeenCalledWith(
+        ru.filemanager.errors.notSupported,
+        expect.anything()
+    );
+    expect(onEvent).toHaveBeenCalledWith(
+        Events.EVENT_FILE_UPLOAD_REJECTED,
+        expect.objectContaining({ reason: 'archive' })
+    );
+});
+
+// docx по содержимому тоже zip, но это документ для агента, а не архив проекта
+test('документ Word не считается архивом', async () => {
+    const { fileService } = setup();
+
+    expect(
+        await fileService.checkFile(
+            fileOf(
+                'thesis.docx',
+                'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                undefined,
+                BINARY
+            ),
+            ru
+        )
+    ).toBe(true);
+    expect(toast).not.toHaveBeenCalled();
 });
 
 // GH-321: лимит размера задаёт сервер, браузер файл больше 5 МБ не отсекает

@@ -874,6 +874,8 @@ export interface Translations {
             noNetwork: string;
             internalError: string;
             notSupported: string;
+            /** GH-341: zip в менеджере файлов, проект из архива создаётся отдельно */
+            zipArchive: string;
             notEnoughRights: string;
             notFound: string;
             bad_name: string;

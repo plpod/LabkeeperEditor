@@ -132,13 +132,32 @@ test('двоичный файл неизвестного формата откл
     await openFileManager(page);
 
     await pickFile(page, {
+        name: 'setup.exe',
+        mimeType: 'application/octet-stream',
+        body: 'MZ\u0000\u0003\u0000\u0000\u0000\u0004',
+    });
+
+    await expect(toasts(page)).toBeVisible();
+    await expect(toasts(page)).toContainText('Media type is not supported');
+    expect(uploads).toEqual([]);
+});
+
+// GH-341: архив в проект не ложится, и сообщение говорит, где из него создать проект
+test('архив zip отклоняется с подсказкой про проект из архива', async ({
+    page,
+}) => {
+    const uploads = recordUploads(page);
+    await openFileManager(page);
+
+    await pickFile(page, {
         name: 'archive.zip',
         mimeType: 'application/zip',
         body: 'PK\u0003\u0004\u0014\u0000\u0000\u0000',
     });
 
-    await expect(toasts(page)).toBeVisible();
-    await expect(toasts(page)).toContainText('Media type is not supported');
+    await expect(toasts(page)).toContainText('This is an archive');
+    await expect(toasts(page)).toContainText('Project from an archive');
+    await expect(toasts(page)).not.toContainText('Media type is not supported');
     expect(uploads).toEqual([]);
 });
 
@@ -206,7 +225,7 @@ test('класс LaTeX перетаскиванием загружается б�
     await expect(toasts(page)).toHaveCount(0);
 });
 
-test('двоичный файл неизвестного формата перетаскиванием отклоняется', async ({
+test('архив zip перетаскиванием отклоняется с подсказкой про проект из архива', async ({
     page,
 }) => {
     const uploads = recordUploads(page);
@@ -218,6 +237,6 @@ test('двоичный файл неизвестного формата пере
         body: 'PK\u0003\u0004\u0014\u0000\u0000\u0000',
     });
 
-    await expect(toasts(page)).toContainText('Media type is not supported');
+    await expect(toasts(page)).toContainText('This is an archive');
     expect(uploads).toEqual([]);
 });

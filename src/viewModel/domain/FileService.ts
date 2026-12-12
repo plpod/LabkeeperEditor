@@ -23,6 +23,12 @@ const randomFileToken = (): string =>
         (byte) => TOKEN_ALPHABET[byte % TOKEN_ALPHABET.length]
     ).join('');
 
+const ZIP_MIME_TYPES = ['application/zip', 'application/x-zip-compressed'];
+
+/** Zip по расширению или по типу: Windows отдаёт свой тип, а у файла без расширения есть только тип */
+export const isZipArchive = (file: Pick<File, 'name' | 'type'>): boolean =>
+    /\.zip$/i.test(file.name) || ZIP_MIME_TYPES.includes(file.type);
+
 export class FileService {
     repository: ViewModelRepository;
     observerService: ObserverService;
@@ -40,7 +46,7 @@ export class FileService {
     /** segment: файл вставили в сегмент, где для него нет разметки (GH-230) */
     trackRejected = (
         file: Pick<File, 'name' | 'type' | 'size'>,
-        reason: 'too_big' | 'format' | 'segment',
+        reason: 'too_big' | 'format' | 'segment' | 'archive',
         segmentType?: string
     ) => {
         trackEvent(
@@ -75,6 +81,13 @@ export class FileService {
         file: File,
         dictionary: Translations
     ): Promise<boolean> => {
+        // GH-341: архив в проект не ложится, а проект из него создаётся отдельно.
+        // Общий отказ формата не говорил об этом, и архивы распаковывали руками
+        if (isZipArchive(file)) {
+            this.trackRejected(file, 'archive');
+            toast(dictionary.filemanager.errors.zipArchive, { type: 'info' });
+            return false;
+        }
         // GH-209: текст принимаем с любым расширением, двоичное только из списка
         const isSupported =
             file.type.startsWith('image/') ||

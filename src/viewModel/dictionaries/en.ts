@@ -987,6 +987,8 @@ export const en: Translations = {
             notEnoughRights: "You don't have enough rights to view the project",
             internalError: 'Internal error.\nWe are working on it!',
             notSupported: 'Media type is not supported',
+            zipArchive:
+                "This is an archive and can't be added to a project. Create a project from it instead: My projects → New project → Project from an archive",
             notFound: 'Project not found',
             noNetwork:
                 'No connection to the server. Check your internet connection and try again',
