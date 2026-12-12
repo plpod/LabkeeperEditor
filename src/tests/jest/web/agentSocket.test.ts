@@ -25,6 +25,7 @@ import { logBreadcrumb } from '../../../viewModel/utils/logBreadcrumb.ts';
 import { reportToSentry } from '../../../viewModel/utils/reportUnexpectedError.ts';
 import {
     AGENT_CONNECT_ATTEMPTS,
+    AGENT_CONNECT_TIMEOUT_MS,
     AGENT_RECONNECT_DELAY_MS,
     WebAgentSocket,
 } from '../../../web/server/agentSocket.ts';
@@ -648,6 +649,51 @@ test('close-stops-the-socket-and-the-timer-without-on-closed', async () => {
     await jest.advanceTimersByTimeAsync(AGENT_TIMEOUT_MS);
 
     expect(handlers.onClosed).not.toHaveBeenCalled();
+});
+
+// GH-357: немой обрыв рукопожатия: ни onopen, ни onerror. Раньше вторая
+// попытка ждала системного таймаута TCP, около 75 секунд
+test('hung-connect-is-dropped-after-the-connect-timeout-and-retried-at-once', async () => {
+    const handlers = makeHandlers();
+    new WebAgentSocket().startAgent('project-42', PARAMS, handlers);
+    const first = lastSocket();
+
+    await jest.advanceTimersByTimeAsync(AGENT_CONNECT_TIMEOUT_MS - 1);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+
+    await jest.advanceTimersByTimeAsync(1);
+
+    // зависший сокет закрыт, и сразу идёт вторая попытка
+    expect(first.closeCodes).toEqual([1000]);
+    expect(FakeWebSocket.instances).toHaveLength(2);
+    const second = lastSocket();
+    second.fireOpen();
+    expect(parseStartFrame(second).prompt).toBe(PARAMS.prompt);
+    expect(first.sent).toEqual([]);
+
+    // открытый сокет таймаут открытия больше не трогает
+    await jest.advanceTimersByTimeAsync(AGENT_CONNECT_TIMEOUT_MS * 2);
+    expect(second.closeCodes).toEqual([]);
+    expect(handlers.onClosed).not.toHaveBeenCalled();
+});
+
+test('connect-timeout-is-between-10-and-15-seconds', () => {
+    expect(AGENT_CONNECT_TIMEOUT_MS).toBeGreaterThanOrEqual(10_000);
+    expect(AGENT_CONNECT_TIMEOUT_MS).toBeLessThanOrEqual(15_000);
+});
+
+test('every-attempt-hanging-gives-connect-failed', async () => {
+    const handlers = makeHandlers();
+    new WebAgentSocket().startAgent('project-42', PARAMS, handlers);
+
+    await jest.advanceTimersByTimeAsync(
+        AGENT_CONNECT_TIMEOUT_MS * AGENT_CONNECT_ATTEMPTS
+    );
+
+    expect(FakeWebSocket.instances).toHaveLength(AGENT_CONNECT_ATTEMPTS);
+    expect(handlers.onClosed.mock.calls).toEqual([['connect_failed']]);
+    expect(lastSocket().closeCodes).toEqual([1000]);
+    expect(jest.getTimerCount()).toBe(0);
 });
 
 test('a-failure-inside-on-event-does-not-break-the-transport', async () => {

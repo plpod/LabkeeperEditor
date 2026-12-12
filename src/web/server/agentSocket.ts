@@ -158,6 +158,12 @@ function toEvent(frame: ServerFrame): AgentEvent | null {
 export const AGENT_CONNECT_ATTEMPTS = 2;
 /** Пауза перед повтором: мгновенный повтор после отказа сервера упал бы так же */
 export const AGENT_RECONNECT_DELAY_MS = 1000;
+/**
+ * GH-357: столько ждём открытия одной попытки. Немой обрыв рукопожатия
+ * без этого ждал системного таймаута TCP, около 75 секунд, и только потом
+ * шла вторая попытка
+ */
+export const AGENT_CONNECT_TIMEOUT_MS = 12_000;
 
 /**
  * Одна сессия агента поверх WebSocket.
@@ -179,6 +185,7 @@ function openSession(
     let socket: WebSocket | null = null;
     let attempt = 0;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    let connectTimer: ReturnType<typeof setTimeout> | undefined;
     // события обрабатываются асинхронно (на toolCall уходит запрос за hunks),
     // поэтому очередь, иначе финальный ответ обгонит строки ленты
     let queue: Promise<void> = Promise.resolve();
@@ -218,6 +225,7 @@ function openSession(
         );
         clearTimeout(timer);
         clearTimeout(retryTimer);
+        clearTimeout(connectTimer);
         if (socket) {
             detach(socket);
         }
@@ -264,8 +272,10 @@ function openSession(
         enqueue(event);
     };
 
-    // ошибка и закрытие приходят парой, но обработчики снимаются на первом из них
-    const onGone = () => {
+    // ошибка и закрытие приходят парой, но обработчики снимаются на первом из них.
+    // GH-357: зависшую попытку повторяем сразу, а после отказа сервера с паузой
+    const onGone = (hung = false) => {
+        clearTimeout(connectTimer);
         if (opened || attempt >= AGENT_CONNECT_ATTEMPTS) {
             settle(opened ? 'closed' : 'connect_failed');
             return;
@@ -274,7 +284,16 @@ function openSession(
             detach(socket);
             socket = null;
         }
-        logBreadcrumb('agent', 'connect retry', { url, attempt }, 'warning');
+        logBreadcrumb(
+            'agent',
+            'connect retry',
+            { url, attempt, hung },
+            'warning'
+        );
+        if (hung) {
+            connect();
+            return;
+        }
         retryTimer = setTimeout(connect, AGENT_RECONNECT_DELAY_MS);
     };
 
@@ -302,14 +321,24 @@ function openSession(
             return false;
         }
         socket = created;
+        connectTimer = setTimeout(() => {
+            logBreadcrumb(
+                'agent',
+                'connect timeout',
+                { url, attempt },
+                'warning'
+            );
+            onGone(true);
+        }, AGENT_CONNECT_TIMEOUT_MS);
         created.onopen = () => {
             opened = true;
+            clearTimeout(connectTimer);
             logBreadcrumb('agent', 'open', { url, attempt });
             created.send(JSON.stringify(startFrame));
         };
         created.onmessage = onMessage;
-        created.onerror = onGone;
-        created.onclose = onGone;
+        created.onerror = () => onGone();
+        created.onclose = () => onGone();
         return true;
     }
 
