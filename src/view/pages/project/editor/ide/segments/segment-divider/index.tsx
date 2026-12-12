@@ -1,6 +1,7 @@
 import React, {
     useCallback,
     useEffect,
+    useLayoutEffect,
     useMemo,
     useRef,
     useState,
@@ -20,6 +21,10 @@ import { AppDispatch } from '../../../../../../store';
 import { EditorTypeDivider, SegmentDividerProps } from './model.ts';
 
 import { useHoverIntentClose } from '../../../../../../hooks/useHoverIntentClose';
+import {
+    opensUpward,
+    visibleRoomOf,
+} from '../../../../../../utils/dropdownDirection.ts';
 
 import './style.scss';
 
@@ -33,6 +38,9 @@ export const SegmentDivider: React.FC<SegmentDividerProps> = ({
 
     const [isOpen, setIsOpen] = useState(false);
     const containerRef = useRef<HTMLDivElement>(null);
+    const dropdownRef = useRef<HTMLDivElement>(null);
+    // GH-352: у нижнего края колонки список растёт вверх, а не уходит под «Выполнить»
+    const [openUp, setOpenUp] = useState(false);
     const { scheduleClose, cancelClose } = useHoverIntentClose(() =>
         setIsOpen(false)
     );
@@ -58,6 +66,24 @@ export const SegmentDivider: React.FC<SegmentDividerProps> = ({
         return () => {
             document.removeEventListener('click', onDocumentClick);
         };
+    }, [isOpen]);
+
+    // до отрисовки: список сразу появляется на своей стороне, без прыжка
+    useLayoutEffect(() => {
+        const container = containerRef.current;
+        const dropdown = dropdownRef.current;
+        if (!isOpen || !container || !dropdown) {
+            setOpenUp(false);
+            return;
+        }
+        const rect = container.getBoundingClientRect();
+        setOpenUp(
+            opensUpward(
+                rect,
+                dropdown.offsetHeight,
+                visibleRoomOf(container, '.run-button-bar')
+            )
+        );
     }, [isOpen]);
 
     const onAdd = useCallback(
@@ -132,7 +158,10 @@ export const SegmentDivider: React.FC<SegmentDividerProps> = ({
                 </button>
                 {isOpen && !projectIsReadonly && (
                     <div
-                        className="divider-dropdown"
+                        ref={dropdownRef}
+                        className={classNames('divider-dropdown', {
+                            'divider-dropdown--up': openUp,
+                        })}
                         onMouseLeave={scheduleClose}
                         onMouseEnter={cancelClose}
                     >

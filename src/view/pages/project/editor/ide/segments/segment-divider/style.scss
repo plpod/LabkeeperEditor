@@ -62,6 +62,12 @@
         padding: 4px 0;
         box-sizing: border-box;
 
+        // GH-352: снизу не хватает места, список растёт вверх от нижнего края кнопки
+        &.divider-dropdown--up {
+            top: auto;
+            bottom: 0;
+        }
+
         button {
             width: 100%;
             padding: 8px 16px;
