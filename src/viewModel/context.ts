@@ -28,6 +28,7 @@ import { Controller } from '../controller/index.ts';
 import { AgentSocket } from '../model/rpi/agentSocket.ts';
 import { withNetworkErrorNotice } from './utils/networkErrorNotice.ts';
 import { AgentChatService } from './operation/AgentChatService.ts';
+import { AgentStatusService } from './operation/AgentStatusService.ts';
 import { AgentFilesService } from './operation/AgentFilesService.ts';
 import { AgentEventService } from './domain/AgentEventService.ts';
 import { EditingLockService } from './domain/EditingLockService.ts';
@@ -170,6 +171,12 @@ export function setupContext(
     startupService.setProjectPageService(projectPageService);
     startupService.setHunkService(hunkService);
     compilationService.setHunkService(hunkService);
+    // GH-337: проект держит прогон агента, который ведёт не эта вкладка
+    const agentStatusService = new AgentStatusService(
+        repository,
+        rpi,
+        observerService
+    );
     const agentChatService: AgentChatService = new AgentChatService(
         repository,
         rpi,
@@ -183,8 +190,21 @@ export function setupContext(
         observerService,
         editingLockService,
         compilationService,
+        agentStatusService,
         new AgentEventService()
     );
+    agentStatusService.setOwnRunCheck(agentChatService.isRunning);
+    agentStatusService.setReleaseHandler(
+        agentChatService.refreshAfterRemoteRun
+    );
+    agentStatusService.setSessionExpiredHandler(() => {
+        repository.toast(
+            repository.dictionary.filemanager.errors.sessionExpired,
+            'error'
+        );
+        ideService.resetEditor();
+    });
+    serverRpi.setProjectLockedListener(agentStatusService.onProjectLocked);
     startupService.setAgentChatService(agentChatService);
     resetService.setBeforeProjectReset(agentChatService.closeSession);
     const agentFilesService: AgentFilesService = new AgentFilesService(
@@ -249,6 +269,7 @@ export function setupContext(
         OPERATION
          */
         agentChatService,
+        agentStatusService,
         agentFilesService,
         voiceInputService,
         agentPdfMarksService,

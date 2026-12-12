@@ -331,6 +331,9 @@ export const Transcript = () => {
     const requestState = useSelector(
         (state: StorageState) => state.chat.requestState
     );
+    const projectBusy = useSelector(
+        (state: StorageState) => state.chat.projectBusy
+    );
     const historyRequestState = useSelector(
         (state: StorageState) => state.chat.historyRequestState
     );
@@ -347,8 +350,11 @@ export const Transcript = () => {
         // по времени, как и откат: порядок ответа сервера спека не задаёт
         return chronological(history).filter((entry) => !linked.has(entry.id));
     }, [history, messages, links]);
+    // GH-337: после обрыва своего сокета прогон ведёт уже сервер, и в ленте
+    // вместо своего спиннера строка о занятом проекте
     const isRunning =
-        requestState === 'running' || requestState === 'connecting';
+        (requestState === 'running' || requestState === 'connecting') &&
+        !projectBusy;
     const steps = useMemo(
         () => groupChatSteps(messages, isRunning),
         [messages, isRunning]
@@ -470,7 +476,7 @@ export const Transcript = () => {
     }
 
     // правки есть, а ленты нет: кнопки всё равно нужны, иначе решить их в агентском режиме нечем
-    if (isEmpty && !isRunning && !checkpoint) {
+    if (isEmpty && !isRunning && !checkpoint && !projectBusy) {
         return (
             <div
                 className="agent-chat__transcript agent-chat__transcript--empty"
@@ -580,6 +586,15 @@ export const Transcript = () => {
             <span className="agent-chat__spinner" aria-hidden />
         </div>
     );
+    // GH-337: проект держит прогон, который ведёт не эта вкладка
+    const busy = projectBusy && (
+        <div className="agent-chat__event agent-chat__busy" role="status">
+            <span className="agent-chat__spinner" aria-hidden />
+            <span className="agent-chat__event-label">
+                {dictionary.agent_chat.project_busy}
+            </span>
+        </div>
+    );
     const hasBlock = historySplit >= 0 || messageSplit >= 0;
 
     return (
@@ -597,6 +612,7 @@ export const Transcript = () => {
                 .slice(0, splitAt)
                 .map((message, index) => renderMessage(message, index))}
             {!hasBlock && spinner}
+            {!hasBlock && busy}
             {checkpoint && (
                 <div
                     className={classNames('agent-checkpoint', {
@@ -614,6 +630,7 @@ export const Transcript = () => {
                             renderMessage(message, splitAt + offset)
                         )}
                     {hasBlock && spinner}
+                    {hasBlock && busy}
                     <CheckpointBar view={checkpoint} />
                 </div>
             )}

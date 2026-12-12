@@ -9,6 +9,7 @@ import {
     AgentEvent,
     AgentHandlers,
     AgentSession,
+    AgentSessionCloseKind,
     AgentSessionParams,
     AgentSocket,
     AgentStopReason,
@@ -166,6 +167,16 @@ export const AGENT_RECONNECT_DELAY_MS = 1000;
 export const AGENT_CONNECT_TIMEOUT_MS = 12_000;
 
 /**
+ * GH-337: коды закрытия сокета (asyncapi). 1000 сервер считает остановкой
+ * человеком и прогон в историю не пишет, поэтому 1000 только по кнопке «Стоп»
+ * и после финала, когда прогона уже нет. Свой таймаут, уход из проекта и
+ * брошенная попытка подключения закрываются 4000: сервер запишет прогон как
+ * прерванный, и человек увидит в истории, за что списаны токены
+ */
+export const AGENT_CLOSE_STOPPED = 1000;
+export const AGENT_CLOSE_INTERRUPTED = 4000;
+
+/**
  * Одна сессия агента поверх WebSocket.
  * Завершиться можно четырьмя способами: финальным событием, таймаутом, обрывом и ошибкой.
  * Все они сходятся в settle(), иначе получим либо двойное завершение,
@@ -192,7 +203,7 @@ function openSession(
 
     const timer = setTimeout(() => settle('timeout'), timeoutMs);
 
-    function detach(target: WebSocket): void {
+    function detach(target: WebSocket, code: number): void {
         target.onopen = null;
         target.onmessage = null;
         target.onclose = null;
@@ -201,11 +212,15 @@ function openSession(
             target.readyState === WebSocket.OPEN ||
             target.readyState === WebSocket.CONNECTING
         ) {
-            target.close(1000);
+            target.close(code);
         }
     }
 
-    function settle(reason?: AgentClosedReason): void {
+    /** Код закрытия по умолчанию: финал закрывает 1000, любой обрыв 4000 */
+    function settle(
+        reason?: AgentClosedReason,
+        code = reason ? AGENT_CLOSE_INTERRUPTED : AGENT_CLOSE_STOPPED
+    ): void {
         if (settled) {
             return;
         }
@@ -227,7 +242,7 @@ function openSession(
         clearTimeout(retryTimer);
         clearTimeout(connectTimer);
         if (socket) {
-            detach(socket);
+            detach(socket, code);
         }
         if (reason) {
             handlers.onClosed(reason);
@@ -281,7 +296,7 @@ function openSession(
             return;
         }
         if (socket) {
-            detach(socket);
+            detach(socket, AGENT_CLOSE_INTERRUPTED);
             socket = null;
         }
         logBreadcrumb(
@@ -347,9 +362,12 @@ function openSession(
     }
 
     return {
-        close: () => {
+        close: (kind: AgentSessionCloseKind = 'leave') => {
             cancelled = true;
-            settle();
+            settle(
+                undefined,
+                kind === 'stop' ? AGENT_CLOSE_STOPPED : AGENT_CLOSE_INTERRUPTED
+            );
         },
     };
 }

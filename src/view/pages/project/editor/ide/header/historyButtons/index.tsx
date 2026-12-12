@@ -4,7 +4,7 @@ import { useHotkeys } from 'react-hotkeys-hook';
 import classNames from 'classnames';
 import { InterfaceTourAnchorClassnames } from '../../../../../../components/tour/helpers';
 import { HistoryChangerIcon } from '../../../../../../icons';
-import { CheckIcon, WarningIcon } from '../../../../../../icons';
+import { CheckIcon, SparkleIcon, WarningIcon } from '../../../../../../icons';
 
 import './style.scss';
 import { AppDispatch, StorageState } from '../../../../../../store';
@@ -33,6 +33,10 @@ export const HistoryButtons = () => {
     const activeTextFile = useSelector(
         (state: StorageState) => state.ide.activeTextFile
     );
+    const projectBusy = useSelector(
+        (state: StorageState) => state.chat.projectBusy
+    );
+    const busyHint = useSelector(useDictionary).agent_chat.project_busy_save;
     const saveRequestState = activeTextFile
         ? saveTextFileRequestState
         : saveProjectRequestState;
@@ -139,6 +143,19 @@ export const HistoryButtons = () => {
             {isAuth && (
                 <div className="save-status" aria-label="save-status">
                     {(() => {
+                        // GH-337: под замком чужого прогона ни «сохранено», ни ошибка не правда
+                        if (projectBusy) {
+                            return (
+                                <div
+                                    className="center-icon save-status__busy"
+                                    title={busyHint}
+                                    role="img"
+                                    aria-label={busyHint}
+                                >
+                                    <SparkleIcon />
+                                </div>
+                            );
+                        }
                         if (showLoading) {
                             return (
                                 <span className="ide-clone-spinner center-icon" />

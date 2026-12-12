@@ -1186,6 +1186,16 @@ export class Controller {
         }
     );
 
+    /** GH-337: на скрытой вкладке опрос статуса агента на паузе */
+    onPageVisibilityChangedRequest = createAsyncThunk(
+        'onPageVisibilityChanged',
+        async ({ visible }: { visible: boolean }) => {
+            await this.wrapper('onPageVisibilityChanged', async () =>
+                this.agentChatService.onPageVisibilityChanged(visible)
+            );
+        }
+    );
+
     onAgentPromptSubmitRequest = createAsyncThunk(
         'onAgentPromptSubmit',
         async () => {
@@ -1346,6 +1356,16 @@ export class Controller {
         async () => {
             await this.wrapper('onClearChatHistory', () =>
                 this.agentChatService.onClearHistoryClicked()
+            );
+        }
+    );
+
+    /** GH-337: страница проекта на экране: не держит ли проект прогон агента */
+    onProjectPageShownRequest = createAsyncThunk(
+        'onProjectPageShown',
+        async () => {
+            await this.wrapper('onProjectPageShown', async () =>
+                this.agentChatService.onProjectOpened()
             );
         }
     );

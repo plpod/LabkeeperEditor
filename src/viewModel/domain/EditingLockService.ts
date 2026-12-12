@@ -18,8 +18,12 @@ export class EditingLockService {
     constructor(private repository: ViewModelRepository) {}
 
     isLocked = (): boolean => {
-        const state = this.repository.chatViewModelRepository.requestState();
-        return state === 'connecting' || state === 'running';
+        const chat = this.repository.chatViewModelRepository;
+        const state = chat.requestState();
+        // GH-337: прогон другой вкладки держит проект так же, как свой
+        return (
+            state === 'connecting' || state === 'running' || chat.projectBusy()
+        );
     };
 
     /** Мини-сообщение о блокировке, с защитой от потока дублей. */

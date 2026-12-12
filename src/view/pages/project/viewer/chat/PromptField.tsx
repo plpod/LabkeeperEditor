@@ -75,9 +75,20 @@ export const PromptField = ({ isEmpty }: { isEmpty: boolean }) => {
         ? dictionary.agent_chat.mode_ask
         : dictionary.agent_chat.mode_agent;
 
+    // GH-337: проект держит прогон другой вкладки или свой после обрыва сокета:
+    // прервать его отсюда нечем, а новый запрос сервер не примет
+    const projectBusy = useSelector(
+        (state: StorageState) => state.chat.projectBusy
+    );
     const isRunning =
-        requestState === 'running' || requestState === 'connecting';
-    const canSubmit = input.trim().length > 0 && !isRunning;
+        (requestState === 'running' || requestState === 'connecting') &&
+        !projectBusy;
+    const canSubmit =
+        input.trim().length > 0 &&
+        !isRunning &&
+        !projectBusy &&
+        requestState !== 'running' &&
+        requestState !== 'connecting';
 
     // пустой запрос и работающего агента отсекают выключенная кнопка и сама команда Enter
     const submit = useCallback(() => {

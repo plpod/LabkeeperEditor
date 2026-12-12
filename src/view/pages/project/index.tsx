@@ -75,13 +75,32 @@ export const ProjectPage = () => {
         dictionary.agent_chat.leave_confirm
     );
 
-    // уход со страницы проекта гасит сокет агента: слушать чужую ленту незачем
-    useEffect(
-        () => () => {
+    // уход со страницы проекта гасит сокет агента: слушать чужую ленту незачем.
+    // GH-337: уход гасит и ожидание чужого прогона, поэтому страница, показанная
+    // снова, заново спрашивает, не занят ли проект
+    useEffect(() => {
+        dispatch(controller.onProjectPageShownRequest());
+        return () => {
             dispatch(controller.onProjectPageLeftRequest());
-        },
-        [dispatch]
-    );
+        };
+    }, [dispatch]);
+
+    // GH-337: на скрытой вкладке опрос статуса агента стоит, а при возврате
+    // проверяем, не занят ли проект прогоном другой вкладки
+    useEffect(() => {
+        const onVisibilityChange = () =>
+            dispatch(
+                controller.onPageVisibilityChangedRequest({
+                    visible: document.visibilityState !== 'hidden',
+                })
+            );
+        document.addEventListener('visibilitychange', onVisibilityChange);
+        return () =>
+            document.removeEventListener(
+                'visibilitychange',
+                onVisibilityChange
+            );
+    }, [dispatch]);
 
     useEffect(() => {
         if (!isMobile || mobileView !== 'editor') {

@@ -52,6 +52,7 @@ jest.mock('../../../constants.ts', () => ({
         deleteHunk: '/api/v4/public/project/{id}/hunk/{hunkId}',
         agentHistory: '/api/v4/public/project/{id}/history',
         agentHistoryEntry: '/api/v4/public/project/{id}/history/{entryId}',
+        agentStatus: '/api/v4/public/project/{id}/agent/status',
         filesGetList: '/api/v4/public/project/{id}/file/list',
         uploadFile: '/api/v4/public/project/{id}/file/upload',
         renameFile: '/api/v2/public/project/{id}/file/rename',
@@ -487,6 +488,13 @@ const RPI_CASES: RpiCase[] = [
         scoped: true,
         expects423: false,
         call: (rpi) => rpi.deleteAgentHistoryEntryRequest(PROJECT_ID, 'e-1'),
+    },
+    {
+        method: 'getAgentStatusRequest',
+        source: 'agent_status',
+        scoped: true,
+        expects423: false,
+        call: (rpi) => rpi.getAgentStatusRequest(PROJECT_ID),
     },
 ];
 
@@ -1220,6 +1228,65 @@ describe('WebRpi', () => {
             expect(lockedEvents(observerService.onEvent)).toEqual([]);
         }
     );
+
+    // GH-337: по 423 редактор проверяет, не держит ли проект агент
+    test('423 of a project request reaches the locked listener', async () => {
+        respondWith(423);
+        const { rpi } = createRpi();
+        const listener = jest.fn();
+        rpi.setProjectLockedListener(listener);
+
+        await rpi.saveProgramRequest(PROJECT_ID, program);
+        // без проекта слушать нечего
+        await rpi.pdfCompilationRequest(program);
+
+        expect(listener.mock.calls).toEqual([
+            [PROJECT_ID, 'saveProgramRequest'],
+        ]);
+
+        rpi.setProjectLockedListener(null);
+        await rpi.saveProgramRequest(PROJECT_ID, program);
+        expect(listener).toHaveBeenCalledTimes(1);
+    });
+
+    test('getAgentStatusRequest asks the status of the given project', async () => {
+        const getMock = axios.get as jest.Mock;
+        getMock.mockResolvedValue({ status: 200, data: { running: true } });
+        const { rpi } = createRpi();
+
+        const result = await rpi.getAgentStatusRequest(PROJECT_ID);
+
+        expect(getMock).toHaveBeenCalledWith(
+            `/api/v4/public/project/${PROJECT_ID}/agent/status`
+        );
+        expect(result.body).toEqual({ running: true });
+    });
+
+    // GH-337: опрос повторяется раз в секунду, и каждый его сбой был бы шумом
+    test.each([500, 502, 503])(
+        '%i from getAgentStatusRequest goes neither to Sentry nor to analytics',
+        async (status) => {
+            respondWith(status);
+            const { rpi, observerService } = createRpi();
+
+            const result = await rpi.getAgentStatusRequest(PROJECT_ID);
+
+            expect(result.code).toBe(status);
+            expect(Sentry.captureException).not.toHaveBeenCalled();
+            expect(observerService.onEvent).not.toHaveBeenCalled();
+        }
+    );
+
+    test('a network error of getAgentStatusRequest goes nowhere', async () => {
+        (axios.get as jest.Mock).mockRejectedValue(networkError());
+        const { rpi, observerService } = createRpi();
+
+        const result = await rpi.getAgentStatusRequest(PROJECT_ID);
+
+        expect(result.isNetworkError).toBe(true);
+        expect(observerService.onEvent).not.toHaveBeenCalled();
+        expect(Sentry.captureException).not.toHaveBeenCalled();
+    });
 
     test('a network error without an HTTP status does not send the locked event', async () => {
         HTTP_METHODS.forEach((name) =>

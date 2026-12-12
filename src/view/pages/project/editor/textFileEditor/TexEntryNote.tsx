@@ -6,7 +6,7 @@ import { controller } from '../../../../../main.tsx';
 import { useDictionary } from '../../../../store/selectors/translations.ts';
 import {
     useCurrentProgram,
-    useIsAgentRunning,
+    useIsEditingLocked,
     useIsProjectReadonly,
 } from '../../../../store/selectors/program.ts';
 import { InfoIcon, WarningIcon } from '../../../../icons';
@@ -48,7 +48,7 @@ export const TexEntryNote = ({ file }: { file: string }) => {
         (state: StorageState) => state.user.isAuthenticated
     );
     const isReadonly = useSelector(useIsProjectReadonly);
-    const isAgentRunning = useSelector(useIsAgentRunning);
+    const isEditingLocked = useSelector(useIsEditingLocked);
     const fileText = useSelector(
         (state: StorageState) => state.ide.textFileContent
     );
@@ -76,7 +76,7 @@ export const TexEntryNote = ({ file }: { file: string }) => {
 
     const texts = dictionary.tex_entry_note;
     const input = texIncludeLine(file);
-    const canEdit = isAuth && !isReadonly && !isAgentRunning;
+    const canEdit = isAuth && !isReadonly && !isEditingLocked;
 
     return (
         <div

@@ -14,11 +14,17 @@ import { useDispatch, useSelector } from 'react-redux';
 import { AppDispatch, StorageState } from '../../../../store';
 import { controller } from '../../../../../main.tsx';
 import {
-    useIsAgentRunning,
+    useIsEditingLocked,
     useIsProjectReadonly,
 } from '../../../../store/selectors/program.ts';
 import { useBlockedEditNotice } from '../../../../hooks/useBlockedEditNotice.ts';
-import { CheckIcon, PlusIcon, WarningIcon } from '../../../../icons';
+import {
+    CheckIcon,
+    PlusIcon,
+    SparkleIcon,
+    WarningIcon,
+} from '../../../../icons';
+import { useDictionary } from '../../../../store/selectors/translations';
 import {
     refreshCodeMirrorLayout,
     syncCodeMirrorLayout,
@@ -172,7 +178,11 @@ export const TextFileEditor = () => {
         (state: StorageState) => state.ide.editorNavigationTarget
     );
     const isReadonly = useSelector(useIsProjectReadonly);
-    const isAgentRunning = useSelector(useIsAgentRunning);
+    const isEditingLocked = useSelector(useIsEditingLocked);
+    const projectBusy = useSelector(
+        (state: StorageState) => state.chat.projectBusy
+    );
+    const dictionary = useSelector(useDictionary);
     const onBlockedEditKeyDown = useBlockedEditNotice();
     const isAuth = useSelector(
         (state: StorageState) => state.user.isAuthenticated
@@ -448,7 +458,21 @@ export const TextFileEditor = () => {
                             className="text-file-editor-save-status"
                             aria-label="save-status"
                         >
-                            {showSaveLoading ? (
+                            {projectBusy ? (
+                                // GH-337: под замком чужого прогона ни «сохранено», ни ошибка не правда
+                                <span
+                                    className="text-file-editor-save-busy"
+                                    title={
+                                        dictionary.agent_chat.project_busy_save
+                                    }
+                                    role="img"
+                                    aria-label={
+                                        dictionary.agent_chat.project_busy_save
+                                    }
+                                >
+                                    <SparkleIcon />
+                                </span>
+                            ) : showSaveLoading ? (
                                 <span className="text-file-editor-save-spinner" />
                             ) : saveTextFileRequestState === 'error' ? (
                                 <WarningIcon />
@@ -487,7 +511,7 @@ export const TextFileEditor = () => {
                             extensions={codeMirrorExtensions}
                             onChange={onChange}
                             onCreateEditor={onCreateEditor}
-                            readOnly={isReadonly || isAgentRunning}
+                            readOnly={isReadonly || isEditingLocked}
                             basicSetup={TEXT_FILE_EDITOR_BASIC_SETUP}
                         />
                     ) : null}

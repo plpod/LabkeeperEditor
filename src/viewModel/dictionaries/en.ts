@@ -591,6 +591,10 @@ export const en: Translations = {
         settings_close: 'Close settings',
         editing_locked:
             'The document cannot be edited while the agent is running',
+        project_busy:
+            'The agent is still working on the project or stopping. The document opens for editing once it is done',
+        project_busy_save:
+            'The project is busy with the agent. Editing opens once it is done',
         leave_confirm: 'The agent is still running. Leave the page anyway?',
         send_errors: 'Send to agent',
         errors_prompt: 'Fix the compilation errors:',

@@ -17,6 +17,7 @@ import axios, {
 import { URLS } from '../../constants.ts';
 import {
     AgentHistoryResponse,
+    AgentStatusResponse,
     CodeValidationResponse,
     CompilationResponse,
     HunkListResponse,
@@ -38,6 +39,7 @@ import {
     ExportProjectResponse,
     ProjectTagsResponse,
     NETWORK_ERROR_CODE,
+    ProjectLockedListener,
 } from '../../model/rpi';
 import * as Sentry from '@sentry/react';
 import {
@@ -125,10 +127,21 @@ const RPI_SOURCES: Record<keyof Rpi, string> = {
     getAgentHistoryRequest: 'agent_history',
     clearAgentHistoryRequest: 'agent_history',
     deleteAgentHistoryEntryRequest: 'agent_history',
+    getAgentStatusRequest: 'agent_status',
+    setProjectLockedListener: 'agent_status',
 };
 
+/** GH-337: фоновый опрос статуса агента: сбои сети и 5xx у него не сообщаются */
+const QUIET_FAILURE_METHODS = new Set<keyof Rpi>(['getAgentStatusRequest']);
+
 export class WebRpi implements Rpi {
+    private projectLockedListener: ProjectLockedListener | null = null;
+
     constructor(private observerService: ObserverService) {}
+
+    setProjectLockedListener(listener: ProjectLockedListener | null): void {
+        this.projectLockedListener = listener;
+    }
 
     private reportUnexpectedRpiStatus(
         method: keyof Rpi,
@@ -232,6 +245,16 @@ export class WebRpi implements Rpi {
         );
         if (result.code === HTTP_LOCKED) {
             this.reportLocked(method, expectedCodes, projectId);
+            if (projectId) {
+                this.projectLockedListener?.(projectId, method);
+            }
+        }
+        // GH-337: опрос повторяется сам, и каждый его сбой в отчётах был бы шумом
+        const quiet =
+            QUIET_FAILURE_METHODS.has(method) &&
+            (result.isNetworkError === true || result.code >= 500);
+        if (quiet) {
+            return result;
         }
         if (result.isNetworkError) {
             unlessLeavingPage(() =>
@@ -944,6 +967,17 @@ export class WebRpi implements Rpi {
             'clearAgentHistoryRequest',
             [200, 401],
             () => axios.delete(URLS.agentHistory.replace('{id}', projectId)),
+            projectId
+        );
+    }
+
+    async getAgentStatusRequest(
+        projectId: string
+    ): Promise<RequestResult<AgentStatusResponse>> {
+        return this.requestWrapper(
+            'getAgentStatusRequest',
+            [200, 401, 403, 404],
+            () => axios.get(URLS.agentStatus.replace('{id}', projectId)),
             projectId
         );
     }

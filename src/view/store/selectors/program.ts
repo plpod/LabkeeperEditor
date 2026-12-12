@@ -118,6 +118,20 @@ export const useIsAgentRunning = createSelector(
  */
 export const readIsAgentRunning = (state: StorageState) =>
     agentIsRunning(state.chat.requestState);
+/** GH-337: проект держит прогон агента, который ведёт не эта вкладка */
+export const useIsProjectBusy = (state: StorageState) => state.chat.projectBusy;
+/**
+ * GH-337: правки, сборка и новый запрос закрыты и во время своего прогона, и
+ * пока проект держит чужой. Уход со страницы при чужом прогоне не держим:
+ * для этого useIsAgentRunning
+ */
+export const useIsEditingLocked = createSelector(
+    [
+        (state: StorageState) => state.chat.requestState,
+        (state: StorageState) => state.chat.projectBusy,
+    ],
+    (requestState, projectBusy) => agentIsRunning(requestState) || projectBusy
+);
 export const useHasUnsavedChanges = createSelector(
     [
         (state: StorageState) => state.ide,

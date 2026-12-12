@@ -550,6 +550,9 @@ export interface Translations {
         settings: string;
         settings_close: string;
         editing_locked: string;
+        /** GH-337: проект держит прогон агента, который ведёт не эта вкладка */
+        project_busy: string;
+        project_busy_save: string;
         leave_confirm: string;
         send_errors: string;
         errors_prompt: string;

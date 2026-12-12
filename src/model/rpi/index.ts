@@ -145,6 +145,14 @@ export interface AgentHistoryResponse {
     history: AgentHistoryEntry[];
 }
 
+/** GH-337: держит ли проект прогон агента */
+export interface AgentStatusResponse {
+    running: boolean;
+}
+
+/** GH-337: на запрос по проекту сервер ответил 423, проект держит другая операция */
+export type ProjectLockedListener = (projectId: string, method: string) => void;
+
 /**
  * GH-256: правки и история агента, накопленные гостем. При входе уходят в
  * проект, который сервер создаёт из непустой программы гостя
@@ -343,6 +351,17 @@ export interface Rpi {
         entryId: string
     ): Promise<RequestResult>;
 
+    /**
+     * GH-337: идёт ли на проекте прогон агента. Опрашивается часто, поэтому
+     * сбои сети и 5xx не уходят ни в Sentry, ни в аналитику
+     */
+    getAgentStatusRequest(
+        projectId: string
+    ): Promise<RequestResult<AgentStatusResponse>>;
+
+    /** GH-337: кому сказать о 423 на запросах проекта. Один слушатель, новый заменяет старого */
+    setProjectLockedListener(listener: ProjectLockedListener | null): void;
+
     getBillingPricingRequest(): Promise<RequestResult<BillingPricingResponse>>;
 
     createBillingPurchaseRequest(
@@ -504,5 +523,15 @@ export const mockRpi = (): Rpi => {
                 isUnauth: false,
                 isForbidden: false,
             }),
+        // проект свободен: опыты, которым нужен занятый, подменяют ответ сами
+        getAgentStatusRequest: () =>
+            Promise.resolve({
+                code: 200,
+                body: { running: false },
+                isOk: true,
+                isUnauth: false,
+                isForbidden: false,
+            }),
+        setProjectLockedListener: () => {},
     } as unknown as Rpi;
 };

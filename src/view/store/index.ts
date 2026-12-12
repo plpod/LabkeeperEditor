@@ -92,6 +92,7 @@ import {
     setChatCheckpointFromRequestId,
     setChatCheckpointBase,
     setChatHistorySyncing,
+    setChatProjectBusy,
     setChatCheckpointAction,
     resetChat,
     setChatHistory,
@@ -396,6 +397,9 @@ export const createViewModelStateFromStore = (
             historySyncing: () => store.getState().chat.historySyncing,
             setHistorySyncing: (value) =>
                 store.dispatch(setChatHistorySyncing(value)),
+            projectBusy: () => store.getState().chat.projectBusy,
+            setProjectBusy: (value) =>
+                store.dispatch(setChatProjectBusy(value)),
             checkpointAction: () => store.getState().chat.checkpointAction,
             setCheckpointAction: (action) =>
                 store.dispatch(setChatCheckpointAction(action)),

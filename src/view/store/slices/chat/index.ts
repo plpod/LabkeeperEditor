@@ -99,6 +99,9 @@ export const chatSlice = createSlice({
         setChatHistorySyncing(state, { payload }: PayloadAction<boolean>) {
             state.historySyncing = payload;
         },
+        setChatProjectBusy(state, { payload }: PayloadAction<boolean>) {
+            state.projectBusy = payload;
+        },
         setChatCheckpointAction(
             state,
             { payload }: PayloadAction<'accept' | 'revert' | null>
@@ -139,4 +142,5 @@ export const {
     setChatHistorySyncing,
     setChatCheckpointAction,
     resetChat,
+    setChatProjectBusy,
 } = chatSlice.actions;

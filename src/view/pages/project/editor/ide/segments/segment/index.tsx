@@ -49,7 +49,7 @@ import {
     setSynctexEditorPosition,
 } from '../../../../../../store/slices/ide';
 import {
-    useIsAgentRunning,
+    useIsEditingLocked,
     useIsProjectReadonly,
     useSearch,
 } from '../../../../../../store/selectors/program';
@@ -223,7 +223,7 @@ export const SegmentEditor = memo(
             (state: StorageState) => state.project.compileErrorResult?.errors
         );
         const projectIsReadonly = useSelector(useIsProjectReadonly);
-        const isAgentRunning = useSelector(useIsAgentRunning);
+        const isEditingLocked = useSelector(useIsEditingLocked);
         const onBlockedEditKeyDown = useBlockedEditNotice();
         // берём совпадение только для своего сегмента, иначе перерисуются все
         const currentMatch = useSelector((state: StorageState) =>
@@ -1011,7 +1011,7 @@ export const SegmentEditor = memo(
                             <button
                                 type="button"
                                 className="segment-type-notice__convert"
-                                disabled={isAgentRunning}
+                                disabled={isEditingLocked}
                                 onClick={() => {
                                     setLatexPasteNotice(false);
                                     dispatch(
@@ -1056,7 +1056,7 @@ export const SegmentEditor = memo(
                         onCreateEditor={() =>
                             setEditorViewEpoch((epoch) => epoch + 1)
                         }
-                        readOnly={projectIsReadonly || isAgentRunning}
+                        readOnly={projectIsReadonly || isEditingLocked}
                         extensions={codeMirrorExtensions}
                         basicSetup={SEGMENT_CODE_MIRROR_BASIC_SETUP}
                     />

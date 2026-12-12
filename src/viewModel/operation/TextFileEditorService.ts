@@ -79,6 +79,35 @@ export class TextFileEditorService {
         });
     };
 
+    /**
+     * GH-337: проект освободился после прогона агента, который вела не эта
+     * вкладка. Агент мог переписать открытый файл, а сохранение, упавшее под
+     * замком, сервер уже не примет как было: файл перечитывается с сервера,
+     * а ненаписанное на сервер отбрасывается
+     */
+    reloadActiveTextFileAfterAgent = async (): Promise<void> => {
+        if (this.saveTimeout) {
+            clearTimeout(this.saveTimeout);
+            this.saveTimeout = null;
+        }
+        if (this.savePromise) {
+            await this.savePromise.catch(() => undefined);
+        }
+        this.pendingSaveContent = null;
+        this.pendingSaveFileName = null;
+        this.saveRequested = false;
+        const fileName =
+            this.repository.ideViewModelRepository.activeTextFile();
+        if (!fileName) {
+            return;
+        }
+        this.repository.ideViewModelRepository.resetTextFileRevisions();
+        this.repository.ideViewModelRepository.setSaveTextFileRequestState(
+            'ok'
+        );
+        await this.onTextFileOpened(fileName, { silent: true });
+    };
+
     onTextFileOpened = async (
         fileName: string,
         options?: OpenTextFileOptions

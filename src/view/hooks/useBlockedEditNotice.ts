@@ -1,7 +1,7 @@
 import { KeyboardEvent, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { AppDispatch } from '../store';
-import { useIsAgentRunning } from '../store/selectors/program';
+import { useIsEditingLocked } from '../store/selectors/program';
 import { controller } from '../../main.tsx';
 
 /** Клавиши, которые ничего не меняют: на них мини-сообщение не показываем */
@@ -32,11 +32,11 @@ export const useBlockedEditNotice = (): ((
     event: KeyboardEvent<HTMLElement>
 ) => void) => {
     const dispatch = useDispatch<AppDispatch>();
-    const isAgentRunning = useSelector(useIsAgentRunning);
+    const isEditingLocked = useSelector(useIsEditingLocked);
 
     return useCallback(
         (event: KeyboardEvent<HTMLElement>) => {
-            if (!isAgentRunning) {
+            if (!isEditingLocked) {
                 return;
             }
             // сочетания вроде копирования проекту не вредят
@@ -48,6 +48,6 @@ export const useBlockedEditNotice = (): ((
             }
             dispatch(controller.onBlockedEditAttemptRequest());
         },
-        [dispatch, isAgentRunning]
+        [dispatch, isEditingLocked]
     );
 };

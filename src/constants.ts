@@ -36,6 +36,7 @@ export const URLS = {
     deleteHunk: `${uri}/api/${version}/public/project/{id}/hunk/{hunkId}`,
     agentHistory: `${uri}/api/${version}/public/project/{id}/history`,
     agentHistoryEntry: `${uri}/api/${version}/public/project/{id}/history/{entryId}`,
+    agentStatus: `${uri}/api/${version}/public/project/{id}/agent/status`,
 
     filesGetList: `${uri}/api/${version}/public/project/{id}/file/list`,
     uploadFile: `${uri}/api/${version}/public/project/{id}/file/upload`,

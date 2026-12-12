@@ -4,7 +4,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { AppDispatch, StorageState } from '../../../../store';
 import {
     useCurrentProgram,
-    useIsAgentRunning,
+    useIsEditingLocked,
 } from '../../../../store/selectors/program';
 import { useDictionary } from '../../../../store/selectors/translations.ts';
 import { controller } from '../../../../../main.tsx';
@@ -21,7 +21,7 @@ export const useRunAction = () => {
     const isLatexMode = useSelector(
         (state: StorageState) => state.project.mode === 'latex'
     );
-    const isAgentRunning = useSelector(useIsAgentRunning);
+    const isEditingLocked = useSelector(useIsEditingLocked);
 
     const disabled = useMemo(
         () =>
@@ -32,13 +32,13 @@ export const useRunAction = () => {
             ) &&
                 !isLatexMode) ||
             flag ||
-            isAgentRunning,
+            isEditingLocked,
         [
             isLatexMode,
             flag,
             isAutocompleteLoading,
             program.segments,
-            isAgentRunning,
+            isEditingLocked,
         ]
     );
 
@@ -46,7 +46,7 @@ export const useRunAction = () => {
         if (isAutocompleteLoading || flag) {
             return `${dictionary.loading}...`;
         }
-        if (isAgentRunning) {
+        if (isEditingLocked) {
             return dictionary.agent_chat.run_blocked;
         }
         if (!program.segments.length) {
@@ -59,14 +59,14 @@ export const useRunAction = () => {
         program.segments.length,
         disabled,
         dictionary,
-        isAgentRunning,
+        isEditingLocked,
     ]);
 
     /** true, если сборка ушла */
     const run = useCallback(
         (trigger: 'button' | 'hotkey' = 'button'): boolean => {
             // сюда приходит и горячая клавиша, поэтому объясняем, почему ничего не произошло
-            if (isAgentRunning) {
+            if (isEditingLocked) {
                 dispatch(controller.onBlockedEditAttemptRequest());
                 return false;
             }
@@ -80,7 +80,7 @@ export const useRunAction = () => {
             dispatch(controller.onRunButtonPressedRequest(trigger));
             return true;
         },
-        [dispatch, disabled, isAgentRunning]
+        [dispatch, disabled, isEditingLocked]
     );
 
     return { run, disabled, title };

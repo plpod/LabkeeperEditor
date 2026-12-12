@@ -24,6 +24,17 @@
         height: 20px;
     }
 
+    // GH-337: проект держит прогон агента, который ведёт не эта вкладка
+    .text-file-editor-save-busy {
+        display: flex;
+        color: $blue-10;
+
+        svg {
+            width: 16px;
+            height: 16px;
+        }
+    }
+
     .text-file-editor-save-spinner {
         width: 14px;
         height: 14px;

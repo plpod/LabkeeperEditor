@@ -26,6 +26,7 @@ import {
 } from '../domain/AgentEventService.ts';
 import { EditingLockService } from '../domain/EditingLockService.ts';
 import { CompilationService } from '../domain/CompilationService.ts';
+import { AgentStatusService } from './AgentStatusService.ts';
 import { HunkService } from './HunkService.ts';
 import { TextFileEditorService } from './TextFileEditorService.ts';
 import { ProgramEditorService } from './ProgramEditorService.ts';
@@ -164,6 +165,7 @@ export class AgentChatService {
         private observerService: ObserverService,
         private editingLock: EditingLockService,
         private compilationService: CompilationService,
+        private agentStatus: AgentStatusService,
         private events: AgentEventService = new AgentEventService()
     ) {}
 
@@ -210,6 +212,19 @@ export class AgentChatService {
     isRunning = (): boolean => {
         const state = this.repository.chatViewModelRepository.requestState();
         return state === 'connecting' || state === 'running';
+    };
+
+    /**
+     * GH-337: проект открыт. Прогон, начатый в другой вкладке или оборванный
+     * до перезагрузки, ещё может держать проект
+     */
+    onProjectOpened = (): void => {
+        void this.agentStatus.check('open');
+    };
+
+    /** GH-337: вкладку скрыли или вернули: на скрытой опрос статуса на паузе */
+    onPageVisibilityChanged = (visible: boolean): void => {
+        this.agentStatus.onVisibilityChanged(visible);
     };
 
     /** Пользователь попробовал что-то поменять, пока агент работает. */
@@ -460,6 +475,11 @@ export class AgentChatService {
         if (!prompt || this.isRunning()) {
             return;
         }
+        // GH-337: проект держит прогон другой вкладки, сервер ответил бы Locked
+        if (chat.projectBusy()) {
+            this.editingLock.notify();
+            return;
+        }
         const project = this.repository.projectViewModelRepository.project();
         const authenticated =
             this.repository.userViewModelRepository.isAuthenticated();
@@ -583,8 +603,8 @@ export class AgentChatService {
     };
 
     /**
-     * Кнопка прерывания. Кадра отмены в протоколе нет, поэтому единственный рычаг
-     * это закрыть сокет: сервер про остановку не узнает, и сделанное остаётся в проекте
+     * Кнопка прерывания. Кадра отмены в протоколе нет, поэтому рычаг это закрыть
+     * сокет кодом 1000: сервер отменяет прогон, а сделанное остаётся в проекте
      */
     onAbortClicked = async (): Promise<void> => {
         if (!this.isRunning()) {
@@ -619,7 +639,8 @@ export class AgentChatService {
         });
         // номер занимаем до закрытия: всё, что висит в очереди событий, узнает себя по старому
         const token = ++this.runToken;
-        this.session?.close();
+        // GH-337: только кнопка «Стоп» закрывает сокет кодом остановки
+        this.session?.close('stop');
         this.session = null;
         // GH-239: остановленный запрос возвращается в поле, чтобы его можно было поправить.
         // Новый текст, набранный за время прогона, не затираем
@@ -944,12 +965,17 @@ export class AgentChatService {
         chat.setInput(typed);
     };
 
-    /** Соединение живёт, пока открыт проект. Закрываем при смене проекта и уходе. */
+    /**
+     * Соединение живёт, пока открыт проект. Закрываем при смене проекта и уходе.
+     * GH-337: сервер запишет оборванный так прогон в историю как прерванный
+     */
     closeSession = (): void => {
         this.runToken += 1;
         // программа другого проекта загрузится заново
         this.programMayBeStale = false;
-        this.session?.close();
+        // GH-337: ожидание чужого прогона относится к старому проекту
+        this.agentStatus.stop();
+        this.session?.close('leave');
         this.session = null;
         if (this.isRunning()) {
             this.repository.chatViewModelRepository.setRequestState('idle');
@@ -1253,6 +1279,10 @@ export class AgentChatService {
             }
             chat.setRequestState('error');
             this.reportStopReason(event.stopReason, event.unknownStopReason);
+            // GH-337: проект держит прогон, который эта вкладка не ведёт
+            if (event.stopReason === 'Locked') {
+                void this.agentStatus.check('locked');
+            }
             if (summary) {
                 await this.syncHistory();
             }
@@ -1469,6 +1499,56 @@ export class AgentChatService {
         return synced;
     };
 
+    /**
+     * GH-337: проект освободился после прогона, который вела не эта вкладка
+     * (или после обрыва своего сокета). Перечитываем всё, что агент мог
+     * поменять: программу с параметрами и PDF, файлы, правки, открытый
+     * текстовый файл и историю. Ошибки сохранения, упавшего под замком,
+     * больше не про что: правки сервер теперь отдал сам
+     */
+    refreshAfterRemoteRun = async (): Promise<void> => {
+        const project = this.repository.projectViewModelRepository.project();
+        if (!project) {
+            return;
+        }
+        const projectId = project.projectId;
+        const stillOpen = () =>
+            this.repository.projectViewModelRepository.project()?.projectId ===
+            projectId;
+        const result = await this.rpi.getProjectRequest(projectId);
+        if (!stillOpen()) {
+            return;
+        }
+        if (result.isOk) {
+            this.repository.projectViewModelRepository.setProject(result.body);
+            this.ideService.applyServerProject(result.body);
+            if (result.body.lastPdf) {
+                this.repository.projectViewModelRepository.setPdfUri(
+                    result.body.lastPdf
+                );
+            }
+            this.programMayBeStale = false;
+        } else {
+            this.programMayBeStale = true;
+        }
+        await this.loaderService.loadFiles(projectId);
+        // программа перекладывает под себя hunks, поэтому она первая
+        await this.hunkService.loadHunks();
+        if (!stillOpen()) {
+            return;
+        }
+        await this.textFileEditorService.reloadActiveTextFileAfterAgent();
+        const ide = this.repository.ideViewModelRepository;
+        if (ide.saveProjectRequestState() === 'error') {
+            ide.setSaveProjectRequestState('ok');
+        }
+        if (ide.saveTextFileRequestState() === 'error') {
+            ide.setSaveTextFileRequestState('ok');
+        }
+        this.hunkService.settleNoOpHunks();
+        await this.syncHistory();
+    };
+
     private reportStopReason = (
         reason: AgentStopReason,
         unknownReason?: string
@@ -1541,8 +1621,32 @@ export class AgentChatService {
         if (!alreadyReported) {
             this.reportClosed(reason);
         }
+        // GH-337: сокет оборвался, а сервер мог ещё не остановить прогон. Пока
+        // проект занят, замок не снимаем и ошибку не показываем: в ленте видно,
+        // что агент работает или останавливается. До открытия сокета прогона не было
+        let refreshed = false;
+        if (
+            reason !== 'connect_failed' &&
+            this.repository.userViewModelRepository.isAuthenticated()
+        ) {
+            const status = await this.agentStatus.check('disconnect', {
+                duringOwnRun: true,
+            });
+            if (token !== this.runToken) {
+                return;
+            }
+            if (status === 'busy') {
+                await this.agentStatus.waitUntilFree();
+                if (token !== this.runToken) {
+                    return;
+                }
+                // освобождение уже перечитало проект и историю
+                refreshed = true;
+            }
+        }
         // после обрыва очередь событий выбрасывается, и правка агента могла остаться в ней
         if (
+            !refreshed &&
             reason !== 'connect_failed' &&
             this.repository.userViewModelRepository.isAuthenticated()
         ) {

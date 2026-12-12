@@ -356,6 +356,7 @@ export const mockViewModelState = (): MockViewModelRepository => {
     let compileAfterLoginRequest: CompileAfterLoginRequest | null = null;
     let templates: ProjectTemplate[] = [];
     let templatesRequestState: TemplatesRequestState = 'unknown';
+    let chatProjectBusy = false;
     return {
         mockState: () => mockViewModelState,
         scrollEditorToBottom: () => ({}),
@@ -534,6 +535,8 @@ export const mockViewModelState = (): MockViewModelRepository => {
             historySyncing: () => mockViewModelState.chatHistorySyncing,
             setHistorySyncing: (value) =>
                 (mockViewModelState.chatHistorySyncing = value),
+            projectBusy: () => chatProjectBusy,
+            setProjectBusy: (value) => (chatProjectBusy = value),
             checkpointAction: () => mockViewModelState.chatCheckpointAction,
             setCheckpointAction: (action) =>
                 (mockViewModelState.chatCheckpointAction = action),
@@ -594,6 +597,7 @@ export const mockViewModelState = (): MockViewModelRepository => {
                 mockViewModelState.chatCheckpointBase = undefined;
                 mockViewModelState.chatHistorySyncing = false;
                 mockViewModelState.chatCheckpointAction = null;
+                chatProjectBusy = false;
             },
         },
         persistenceViewModelRepository: {
@@ -1054,6 +1058,9 @@ export interface ChatViewModelRepository {
     /** История перечитывается: кнопки отката ждут конца */
     historySyncing: () => boolean;
     setHistorySyncing: (value: boolean) => void;
+    /** GH-337: проект держит прогон агента, который ведёт не эта вкладка */
+    projectBusy: () => boolean;
+    setProjectBusy: (value: boolean) => void;
     /** Идущее действие рамки отката: второе нажатие, пока оно идёт, ничего не делает */
     checkpointAction: () => 'accept' | 'revert' | null;
     setCheckpointAction: (action: 'accept' | 'revert' | null) => void;

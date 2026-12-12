@@ -581,6 +581,8 @@ export class StartupService {
                     !this.repository.projectViewModelRepository.projectIsReadonly()
                 ) {
                     await this.hunkService?.loadHunks();
+                    // GH-337: прогон другой вкладки может ещё держать проект
+                    this.agentChatService?.onProjectOpened();
                 } else {
                     this.hunkService?.clearHunks();
                 }
@@ -759,6 +761,7 @@ export class StartupService {
                     !this.repository.projectViewModelRepository.projectIsReadonly()
                 ) {
                     await this.hunkService?.loadHunks();
+                    this.agentChatService?.onProjectOpened();
                 } else {
                     this.hunkService?.clearHunks();
                 }

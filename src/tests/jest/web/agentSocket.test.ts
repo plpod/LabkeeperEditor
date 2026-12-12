@@ -24,6 +24,8 @@ jest.mock('../../../viewModel/utils/reportUnexpectedError.ts', () => ({
 import { logBreadcrumb } from '../../../viewModel/utils/logBreadcrumb.ts';
 import { reportToSentry } from '../../../viewModel/utils/reportUnexpectedError.ts';
 import {
+    AGENT_CLOSE_INTERRUPTED,
+    AGENT_CLOSE_STOPPED,
     AGENT_CONNECT_ATTEMPTS,
     AGENT_CONNECT_TIMEOUT_MS,
     AGENT_RECONNECT_DELAY_MS,
@@ -493,7 +495,8 @@ test('silence-past-the-deadline-gives-timeout-and-a-closed-socket', async () => 
     await jest.advanceTimersByTimeAsync(1);
 
     expect(handlers.onClosed.mock.calls).toEqual([['timeout']]);
-    expect(socket.closeCodes).toEqual([1000]);
+    // GH-337: свой таймаут не остановка человеком, сервер запишет прогон как прерванный
+    expect(socket.closeCodes).toEqual([AGENT_CLOSE_INTERRUPTED]);
 });
 
 test('drop-after-open-gives-closed', async () => {
@@ -597,7 +600,7 @@ test('socket-error-after-open-gives-closed', () => {
     socket.fireError();
 
     expect(handlers.onClosed.mock.calls).toEqual([['closed']]);
-    expect(socket.closeCodes).toEqual([1000]);
+    expect(socket.closeCodes).toEqual([AGENT_CLOSE_INTERRUPTED]);
 });
 
 test('socket-error-before-open-gives-connect-failed', async () => {
@@ -643,12 +646,40 @@ test('close-stops-the-socket-and-the-timer-without-on-closed', async () => {
     session.close();
     session.close();
 
-    expect(socket.closeCodes).toEqual([1000]);
+    // GH-337: уход из проекта посреди прогона закрывает кодом прерывания
+    expect(socket.closeCodes).toEqual([AGENT_CLOSE_INTERRUPTED]);
     expect(jest.getTimerCount()).toBe(0);
 
     await jest.advanceTimersByTimeAsync(AGENT_TIMEOUT_MS);
 
     expect(handlers.onClosed).not.toHaveBeenCalled();
+});
+
+// GH-337: код 1000 сервер считает остановкой человеком, его шлёт только «Стоп»
+test('stop-closes-with-1000-and-leave-with-4000', () => {
+    const stopped = new WebAgentSocket().startAgent(
+        'project-42',
+        PARAMS,
+        makeHandlers()
+    );
+    const first = lastSocket();
+    first.fireOpen();
+    stopped.close('stop');
+
+    const left = new WebAgentSocket().startAgent(
+        'project-42',
+        PARAMS,
+        makeHandlers()
+    );
+    const second = lastSocket();
+    second.fireOpen();
+    left.close('leave');
+
+    expect(first.closeCodes).toEqual([AGENT_CLOSE_STOPPED]);
+    expect(second.closeCodes).toEqual([AGENT_CLOSE_INTERRUPTED]);
+    expect(AGENT_CLOSE_STOPPED).toBe(1000);
+    expect(AGENT_CLOSE_INTERRUPTED).toBeGreaterThanOrEqual(4000);
+    expect(AGENT_CLOSE_INTERRUPTED).toBeLessThanOrEqual(4999);
 });
 
 // GH-357: немой обрыв рукопожатия: ни onopen, ни onerror. Раньше вторая
@@ -664,7 +695,7 @@ test('hung-connect-is-dropped-after-the-connect-timeout-and-retried-at-once', as
     await jest.advanceTimersByTimeAsync(1);
 
     // зависший сокет закрыт, и сразу идёт вторая попытка
-    expect(first.closeCodes).toEqual([1000]);
+    expect(first.closeCodes).toEqual([AGENT_CLOSE_INTERRUPTED]);
     expect(FakeWebSocket.instances).toHaveLength(2);
     const second = lastSocket();
     second.fireOpen();
@@ -692,7 +723,7 @@ test('every-attempt-hanging-gives-connect-failed', async () => {
 
     expect(FakeWebSocket.instances).toHaveLength(AGENT_CONNECT_ATTEMPTS);
     expect(handlers.onClosed.mock.calls).toEqual([['connect_failed']]);
-    expect(lastSocket().closeCodes).toEqual([1000]);
+    expect(lastSocket().closeCodes).toEqual([AGENT_CLOSE_INTERRUPTED]);
     expect(jest.getTimerCount()).toBe(0);
 });
 

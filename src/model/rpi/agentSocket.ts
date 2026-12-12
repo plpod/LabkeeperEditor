@@ -143,9 +143,17 @@ export interface AgentSessionParams {
     mode: AgentRunMode;
 }
 
+/**
+ * GH-337: как закрывается сессия. stop это кнопка «Стоп»: сервер отменяет
+ * прогон и не пишет его в историю. leave это уход из проекта посреди
+ * прогона: сервер пишет в историю, что прогон прерван и что он успел
+ * изменить
+ */
+export type AgentSessionCloseKind = 'stop' | 'leave';
+
 export interface AgentSession {
-    /** Закрыть соединение и снять таймер. Идемпотентно. */
-    close(): void;
+    /** Закрыть соединение и снять таймер. Идемпотентно. По умолчанию leave */
+    close(kind?: AgentSessionCloseKind): void;
 }
 
 /**

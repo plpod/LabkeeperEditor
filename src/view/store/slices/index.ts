@@ -232,6 +232,12 @@ export interface ChatState {
     checkpointBase: AgentCheckpointBase | null;
     /** История перечитывается после прогона: до конца кнопки отката знают не все записи */
     historySyncing: boolean;
+    /**
+     * GH-337: проект держит прогон агента, который ведёт не эта вкладка: другая
+     * вкладка, другое устройство или свой прогон после обрыва сокета. Правки
+     * закрыты, как во время своего прогона
+     */
+    projectBusy: boolean;
     /** Какое действие рамки отката сейчас идёт: на его кнопке загрузка, обе кнопки выключены */
     checkpointAction: 'accept' | 'revert' | null;
     /** GH-271: голосовой ввод в поле агента */
@@ -332,6 +338,7 @@ export const chatInitialState: ChatState = {
     checkpointFromRequestId: null,
     checkpointBase: null,
     historySyncing: false,
+    projectBusy: false,
     checkpointAction: null,
     voice: { stage: 'idle' },
 };

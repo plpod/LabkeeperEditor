@@ -13,6 +13,7 @@ import { setupContext } from '../../viewModel/context.ts';
 import {
     AgentHandlers,
     AgentSession,
+    AgentSessionCloseKind,
     AgentSessionParams,
     AgentSocket,
 } from '../../model/rpi/agentSocket.ts';
@@ -47,6 +48,8 @@ export const mockAgentSocket = () => {
         projectId: string | null;
         program: Program | null;
         closeCalls: number;
+        /** GH-337: как закрыли сессию: stop это кнопка «Стоп», leave уход из проекта */
+        closeKinds: (AgentSessionCloseKind | undefined)[];
         startCalls: number;
     } = {
         handlers: null,
@@ -54,12 +57,14 @@ export const mockAgentSocket = () => {
         projectId: null,
         program: null,
         closeCalls: 0,
+        closeKinds: [],
         startCalls: 0,
     };
 
     const session: AgentSession = {
-        close: () => {
+        close: (kind) => {
             state.closeCalls += 1;
+            state.closeKinds.push(kind);
         },
     };
 

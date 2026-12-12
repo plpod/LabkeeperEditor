@@ -79,3 +79,23 @@
         transform: rotate(360deg);
     }
 }
+
+// GH-337: проект держит прогон агента, который ведёт не эта вкладка
+.save-status__busy svg {
+    width: 16px;
+    height: 16px;
+    color: $blue-10;
+    animation: save-status-busy-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes save-status-busy-pulse {
+    50% {
+        opacity: 0.4;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .save-status__busy svg {
+        animation: none;
+    }
+}

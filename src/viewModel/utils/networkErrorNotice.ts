@@ -9,6 +9,12 @@ const isNetworkFailure = (answer: unknown): boolean =>
     (answer as Partial<RequestResult> | undefined)?.isNetworkError === true;
 
 /**
+ * GH-337: фоновый опрос, которого человек не просил. Без связи он
+ * повторяется сам, и сообщение о сети всплывало бы раз за разом
+ */
+const SILENT_METHODS = new Set<string | symbol>(['getAgentStatusRequest']);
+
+/**
  * GH-326: ответа сервера нет вовсе, и это одна причина для любого запроса.
  * Сервисы получают Rpi, который о такой ошибке говорит общим сообщением.
  * Свой текст к ней сервис добавляет, только если ему есть что сказать сверх
@@ -30,7 +36,10 @@ export const withNetworkErrorNotice = (
                     return result;
                 }
                 return result.then((answer: unknown) => {
-                    if (isNetworkFailure(answer)) {
+                    if (
+                        isNetworkFailure(answer) &&
+                        !SILENT_METHODS.has(property)
+                    ) {
                         unlessLeavingPage(() =>
                             repository.toast(
                                 repository.dictionary.filemanager.errors
